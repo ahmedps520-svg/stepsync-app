@@ -245,6 +245,7 @@ fragment Paint streetFragment(
     }
     default: break;
     }
+    if (in.more.z < 0 && bayer(pixel) < -in.more.z) discard_fragment();  // dissolves
     if (kind != 5 && kind != 8 && kind != 9) c = mix(c, float3(1), clamp(in.more.z, 0.0, 1.0));
     float far = in.more.w * soft(3.2, 14, at.z) * 0.82;
     c = mix(c, s.fog.rgb, far);

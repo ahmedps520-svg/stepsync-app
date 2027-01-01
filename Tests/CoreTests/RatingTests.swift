@@ -22,14 +22,21 @@ final class RatingTests: XCTestCase {
             demands[s.rating, default: []].append(demand)
         }
         XCTAssertEqual(demands.keys.sorted(), [1, 2, 3, 4])
-        let means = (1...4).map { n in demands[n]!.reduce(0, +) / Double(demands[n]!.count) }
+        let means: [Double] = (1...4).map { (n: Int) -> Double in
+            let group: [Double] = demands[n] ?? []
+            return group.reduce(0, +) / Double(max(1, group.count))
+        }
         for i in 1..<4 { XCTAssertGreaterThan(means[i], means[i - 1] + 0.05) }
         for n in 1...4 { XCTAssertGreaterThanOrEqual(demands[n]!.count, 8) }
     }
 
     func testMoreStepsAreMoreDemanding() {
         func steps(_ gap: Double, same: Bool = false, hold: Bool = false) -> [Note] {
-            (0..<60).map { Note(time: Double($0) * gap, foot: same || $0 % 2 == 0 ? .left : .right, length: hold && $0 % 8 == 0 ? 3 * gap : 0) }
+            (0..<60).map { (i: Int) -> Note in
+                let foot: Foot = same || i % 2 == 0 ? .left : .right
+                let length: Double = hold && i % 8 == 0 ? 3 * gap : 0
+                return Note(time: Double(i) * gap, foot: foot, length: length)
+            }
         }
         XCTAssertGreaterThan(Rating.effort(steps(0.4)), Rating.effort(steps(0.6)))
         XCTAssertGreaterThan(Rating.effort(steps(0.6, same: true)), Rating.effort(steps(0.6)))

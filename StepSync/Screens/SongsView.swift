@@ -39,7 +39,7 @@ struct SongsView: View {
                     Haptics.select()
                     heat = n
                 } label: {
-                    Group { if n == 0 { Text("All").font(.text(20)).foregroundStyle(heat == 0 ? Color(hex: 0x2b0f2e) : .white) } else { Flames(count: n, size: 14, rest: false) } }
+                    Group { if n == 0 { Text("All").font(.text(20)).foregroundStyle(heat == 0 ? Color(hex: 0x2b0f2e) : .white) } else { Flames(count: n, size: 12, rest: false) } }
                         .padding(.bottom, 2).frame(maxWidth: .infinity, minHeight: 42).plate(heat == n ? .white : .panel, top: heat == n ? .white : .raised, bottom: heat == n ? .soft : .low, lift: 3)
                 }
                 .buttonStyle(Press()).accessibilityLabel(n == 0 ? "All difficulties" : "Difficulty \(n) of 4").accessibilityAddTraits(heat == n ? .isSelected : [])

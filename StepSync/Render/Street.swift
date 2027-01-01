@@ -177,14 +177,16 @@ final class Street {
         var i = Int(((s.scroll + 15) / gap).rounded(.down))
         while true {
             let z = Float(i) * gap - s.scroll
-            if z < 0.3 { break }
+            // Close to the player it dissolves, so that it never covers the street.
+            let gone = min(1, max(0, (2.5 - z) / 0.9))
+            if gone == 1 { break }
             let color = s.place.arches[((i % 3) + 3) % 3], x = l - t / 2, back = z + 0.14
             // What shows of its depth: the beam from below and the posts from inside.
-            piece(.plain, [-x, top, back], [x, top, back], [x, top, z], [-x, top, z], Self.full, color * 0.3, light: 0.25, fog: 0.6)
-            for side in [-x, x] { piece(.plain, [side, top, back], [side, top, z], [side, 0, z], [side, 0, back], Self.full, color * 0.35, light: 0.25, fog: 0.6) }
+            piece(.plain, [-x, top, back], [x, top, back], [x, top, z], [-x, top, z], Self.full, color * 0.3, light: 0.25, flash: -gone, fog: 0.6)
+            for side in [-x, x] { piece(.plain, [side, top, back], [side, top, z], [side, 0, z], [side, 0, back], Self.full, color * 0.35, light: 0.25, flash: -gone, fog: 0.6) }
             for (zz, c, light, front) in [(z + 0.14, color * 0.45, Float(0.25), false), (z, color, 0.9 + 0.4 * s.pulse, true)] {
                 func bar(_ x0: Float, _ x1: Float, _ y0: Float, _ y1: Float, _ c: Color3, _ light: Float) {
-                    piece(.plain, [x0, y1, zz], [x1, y1, zz], [x1, y0, zz], [x0, y0, zz], Self.full, c, light: light, fog: 0.6)
+                    piece(.plain, [x0, y1, zz], [x1, y1, zz], [x1, y0, zz], [x0, y0, zz], Self.full, c, light: light, flash: -gone, fog: 0.6)
                 }
                 bar(-l - t, -l + t / 2, 0, top, c, light)
                 bar(l - t / 2, l + t, 0, top, c, light)

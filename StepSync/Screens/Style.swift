@@ -17,7 +17,11 @@ extension Color {
 extension Font {
     /// For titles, buttons and numbers. The letters are as wide as they are high,
     /// so they stay the same size for everyone.
-    static func big(_ size: CGFloat) -> Font { .custom("PressStart2P-Regular", fixedSize: size) }
+    /// Without ligatures, which squeeze “fi” into one letter.
+    static func big(_ size: CGFloat) -> Font {
+        let plain: [UIFontDescriptor.FeatureKey: Int] = [.type: kLigaturesType, .selector: kCommonLigaturesOffSelector]
+        return Font(UIFont(descriptor: UIFontDescriptor(fontAttributes: [.name: "PressStart2P-Regular", .featureSettings: [plain]]), size: size))
+    }
     static func text(_ size: CGFloat) -> Font { .custom("Jersey10-Regular", size: size) }
 }
 extension Level {

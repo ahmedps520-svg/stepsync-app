@@ -115,7 +115,7 @@ struct Hud: View {
                     Cover(song: song, size: 42).clipShape(.circle).overlay { Circle().fill(Color.edge).frame(width: 8) }.padding(4).background(Color.edge, in: .circle)
                         .rotationEffect(.degrees(spin ? 360 : 0)).animation(.linear(duration: 3.2).repeatForever(autoreverses: false), value: spin).onAppear { spin = true }
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(song.title).font(.text(21)).lineLimit(1)
+                        Text(song.title).font(.text(21)).lineLimit(1).minimumScaleFactor(0.75)
                         Text(song.artist).font(.text(16)).foregroundStyle(Color.soft).lineLimit(1)
                         Wave(bars: game.wave, share: game.progress).frame(height: 12).padding(.top, 4)
                     }
