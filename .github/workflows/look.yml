@@ -27,7 +27,5 @@ jobs:
           xcrun -sdk macosx metallib out/shaders.air -o out/shaders.metallib
       - name: Draw
         run: out/look out/shaders.metallib out/pictures
-      - uses: actions/upload-artifact@v4
-        with:
-          name: pictures
-          path: out/pictures
+      - name: Print the pictures
+        run: for f in out/pictures/*.jpg; do echo "PICTURE $(basename "$f") $(base64 -i "$f" | tr -d '\n') END"; done
