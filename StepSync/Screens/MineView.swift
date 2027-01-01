@@ -7,6 +7,7 @@ struct MineView: View {
     @State private var d = Director.shared
     @State private var library = Library.shared
     @State private var files = false
+    @State private var copies = false
     @State private var photos = false
     @State private var video: PhotosPickerItem?
     @State private var problem: String?
@@ -55,7 +56,7 @@ struct MineView: View {
                 } else if fetching {
                     Text("Getting the file").font(.strong(20))
                 } else {
-                    MainButton("Add a song") { if full { d.sheet = .pro } else { files = true } }
+                    MainButton("Add a song") { if full { d.sheet = .pro } else if ProcessInfo.processInfo.arguments.contains("-oldpicker") { files = true } else { copies = true } }
                     MainButton("Add from a video", filled: false) { if full { d.sheet = .pro } else { photos = true } }
                 }
                 Text("Songs from Apple Music and Spotify are copy protected and can’t be opened.\(Store.shared.unlimited ? "" : " \(library.own.count) of \(Profile.freeOwn) free songs used.")").font(.plain(14))
@@ -81,6 +82,13 @@ struct MineView: View {
                 }
             case .failure(let error): problem = error.localizedDescription
             }
+        }
+        .sheet(isPresented: $copies) {
+            FilePicker { url in
+                copies = false
+                if let url { add(url, url.deletingPathExtension().lastPathComponent) }
+            }
+            .ignoresSafeArea()
         }
         .photosPicker(isPresented: $photos, selection: $video, matching: .videos, preferredItemEncoding: .current)
         .onChange(of: video) { _, item in
@@ -121,6 +129,28 @@ struct MineView: View {
                 problem = error.localizedDescription
             }
         }
+    }
+}
+
+/// Apple's window for the Files app. It hands over a copy, and gets a file that
+/// is still in iCloud by itself.
+struct FilePicker: UIViewControllerRepresentable {
+    /// Gets nil when the player closes the window.
+    var picked: (URL?) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(picked) }
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let c = UIDocumentPickerViewController(forOpeningContentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie], asCopy: true)
+        c.delegate = context.coordinator
+        return c
+    }
+    func updateUIViewController(_ c: UIDocumentPickerViewController, context: Context) { context.coordinator.picked = picked }
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var picked: (URL?) -> Void
+        init(_ picked: @escaping (URL?) -> Void) { self.picked = picked }
+        func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { picked(urls.first) }
+        func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { picked(nil) }
     }
 }
 

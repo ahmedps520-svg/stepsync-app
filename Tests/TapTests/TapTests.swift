@@ -7,6 +7,7 @@ final class TapTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
+        if ProcessInfo.processInfo.environment["PICKER"] == "old" { app.launchArguments = ["-oldpicker"] }
         app.launch()
     }
 

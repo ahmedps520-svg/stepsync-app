@@ -1,0 +1,22 @@
+# Compares two ways to open Apple's file picker. Only for finding a fault.
+name: File picker
+on:
+  push:
+    paths:
+      - "Tools/picker.sh"
+      - ".github/workflows/picker.yml"
+permissions:
+  contents: read
+jobs:
+  picker:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add a song again and again
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')]
+          print(phones[-1]['udid'])")
+          bash Tools/picker.sh "$device"
