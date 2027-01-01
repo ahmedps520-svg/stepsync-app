@@ -107,7 +107,8 @@ final class TapTests: XCTestCase {
         }
         sleep(2)
         picture("picker")
-        video.tap()
+        // The picker belongs to Photos, which reports its pictures as covered.
+        video.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         text("My video", 120)
         sleep(1)
         picture("own-video")
@@ -148,6 +149,28 @@ final class TapTests: XCTestCase {
         button("Leave").tap()
         _ = button("Back")
         picture("own-list")
+    }
+
+    /// The app plays a whole stage by itself, then the next one is offered.
+    func test6TheNextStage() {
+        enter()
+        app.terminate()
+        app.launchArguments = ["-robot"]
+        app.launch()
+        button("Play", 15).tap()
+        let next = app.buttons["Next stage"].firstMatch
+        XCTAssertTrue(next.waitForExistence(timeout: 260))
+        sleep(4)
+        picture("stage-results")
+        next.tap()
+        text("Crosswalk, stage 2")
+        sleep(1)
+        picture("next-stage")
+        XCTAssertTrue(button("Play").isHittable)
+        button("Close").tap()
+        button("Tour").tap()
+        sleep(1)
+        picture("tour-after")
     }
 
     func test5EverythingElse() {

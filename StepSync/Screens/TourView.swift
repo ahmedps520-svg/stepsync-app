@@ -21,7 +21,7 @@ struct TourView: View {
                     LazyVStack(spacing: 0) { ForEach(Tour.worlds) { world($0).id($0) } }
                 }
                 .scrollIndicators(.hidden).ignoresSafeArea(edges: .bottom)
-                .onAppear { if let s = Tour.next(p.save) { scroll.scrollTo(s.world, anchor: .top) } }
+                .onAppear { if let s = Tour.next(p.save), s.world != Tour.worlds[0] { scroll.scrollTo(s.world, anchor: .top) } }
             }
         }
     }

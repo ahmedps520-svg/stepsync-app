@@ -54,7 +54,7 @@ struct ResultsView: View {
             // On a small iPhone the last lines fade out above the buttons.
             .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) } }
             VStack(spacing: 4) {
-                if let next = upcoming { MainButton("Next stage") { d.proceed(); d.chosen = next } } else { MainButton("Play again") { d.again() } }
+                if let next = upcoming { MainButton("Next stage") { d.proceed(); d.propose(next) } } else { MainButton("Play again") { d.again() } }
                 HStack {
                     if upcoming != nil { Word("Play again", strong: true) { d.again() }; Spacer() }
                     if let image { ShareLink(item: image, preview: SharePreview("\(o.score.formatted()) in Step Sync", image: image)) { Text("Share").font(.strong(17)).frame(minHeight: 44) }.buttonStyle(Press()) } else { Text("Share").font(.strong(17)).frame(minHeight: 44).opacity(0.3) }

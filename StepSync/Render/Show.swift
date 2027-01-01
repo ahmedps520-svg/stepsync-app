@@ -434,7 +434,7 @@ final class Show {
     }
     private func results(_ alpha: Float) {
         let unit = clamp(min(width / 390, height / 844), 0.6, 1.4), land = smooth(0.1, 0.24, since)
-        sole(.right, width - 46 * unit, inset.x + 176 * unit, 58 * unit * (1.12 - 0.12 * land), alpha * land, turn: 0.175)
+        sole(.right, width - 46 * unit, inset.x + 168 * unit, 58 * unit * (1.12 - 0.12 * land), alpha * land, turn: 0.175)
     }
     private func scattered() {
         stamps.removeAll { clock > $0.born + 1.7 }

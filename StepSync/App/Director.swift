@@ -64,7 +64,7 @@ final class Director: NSObject, MTKViewDelegate {
         case "mine": go(.mine)
         case "locker": go(.locker)
         case "card": go(.songs); chosen = plan(.fingers)
-        case "stage": if let s = Tour.next(p.save), let song = Library.shared.song(s.song) { go(.tour); chosen = Plan(song: song, level: s.level, input: .feet, stage: s) }
+        case "stage": if let s = Tour.next(p.save), let song = Library.shared.song(s.song) { go(.tour); propose(Plan(song: song, level: s.level, input: .feet, stage: s)) }
         case "play", "first": if let plan = plan(.fingers) { play(plan) }
         case "feet", "check":
             // Here the drawn feet play, seen through the camera.
@@ -106,6 +106,14 @@ final class Director: NSObject, MTKViewDelegate {
         Haptics.select()
         before.append(screen)
         open(to)
+    }
+    /// Opens the card of a song once the page below it has arrived. Both at the
+    /// same moment leave the card invisible.
+    func propose(_ plan: Plan) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            if game == nil, screen != .results { chosen = plan }
+        }
     }
     func back() {
         Player.shared.effect(.back, volume: 0.6)
