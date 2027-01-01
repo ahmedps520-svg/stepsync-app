@@ -1,6 +1,6 @@
 #!/bin/bash
 # Opens the screens of the app in a simulator, plays one song by itself and one
-# with drawn feet in front of the camera, and prints small pictures of
+# with drawn feet in front of the camera, loses a third one, and prints small pictures of
 # everything into the log.
 # simulator.sh device StepSync.app
 device=$1 app=$2 id=site.mamar.stepsync
@@ -42,5 +42,12 @@ song() {  # name, pictures
 }
 song play 7
 song feet 8
+# A song that is lost after a good start: red screen, Failed and the offer.
+open_screen lose 15
+for i in $(seq 18); do
+  picture "lose-$i"
+  grep -q "ROBOT result" shots/lose.log && break
+done
+grep "ROBOT" shots/lose.log | cut -c1-240 | tail -12
 grep -hiE "fatal|crash|error" shots/*.log | cut -c1-240 | sort | uniq -c | head -20
-grep -q "ROBOT result" shots/play.log && grep -q "ROBOT result" shots/feet.log
+grep -q "ROBOT result" shots/play.log && grep -q "ROBOT result" shots/feet.log && grep -q " lost time" shots/lose.log && grep -q "ROBOT result" shots/lose.log

@@ -45,6 +45,8 @@ final class Show {
         var fever = false
         var lift: [Float] = [0, 0]  // a raised foot or a finger that is off
         var moving = false  // a song is being played
+        var energy: Float = 1
+        var lost = false  // no energy is left
         var lively = false  // music plays behind a menu
         var film: Film?
     }
@@ -80,6 +82,8 @@ final class Show {
     var reduceMotion = false
     /// Very good: the giant keeps burning on the results.
     var triumph = false
+    /// After a lost song: the giant is still angry on the results.
+    var sore = false
     /// Above and below the part of the screen that is free.
     var inset = SIMD2<Float>(59, 34)
     /// Where the words at the bottom of some screens begin.
@@ -100,6 +104,11 @@ final class Show {
     private(set) var fade: [Float] = [0, 1]
     private(set) var veil: Float = 1
     private(set) var dim: Float = 0
+    /// How red everything is, because the energy is nearly gone.
+    private(set) var rage: Float = 0
+    /// What is left to see while the picture closes: a circle around the face, in
+    /// pixels. Below 0 it is open.
+    private(set) var hole: SIMD3<Float> = [0, 0, -1]
 
     private var width: Float = 390
     private var height: Float = 844
@@ -111,6 +120,9 @@ final class Show {
     private var near: Float = 0
     private var fever: Float = 0
     private var peaking = false
+    private var danger: Float = 0  // 1 is the moment before the energy is gone
+    private var angry = false
+    private var shut: Float = 0  // 1 leaves only the face
     private var film: SIMD4<Float>?
     private var hits: [Street.Hit] = []
     private var last: [Street.Hit?] = [nil, nil]
@@ -149,6 +161,7 @@ final class Show {
     func begin() {
         (hits, last, bits) = ([], [nil, nil], [])
         (near, hype, burst, fever, peaking) = (0, 0, 0, 0, false)
+        (danger, angry) = (0, false)
     }
     /// Where a point on the screen is between the edges of the camera picture.
     func divider(at x: Float) -> Float? { film.map { clamp((x - $0.x) / $0.z) } }
@@ -197,6 +210,12 @@ final class Show {
         hype += ((peak ? 1 : 0) - hype) * (1 - exp(-dt / 0.26))
         burst *= exp(-dt / 0.32)
         fever = clamp(fever + (now.fever ? dt : -dt) / 0.3)
+        // The less energy is left, the angrier the giant.
+        let risk = shot == .play ? smooth(0.5, 0.06, now.energy) : 0
+        danger += (risk - danger) * (1 - exp(-dt / 0.22))
+        angry = danger > (angry ? 0.25 : 0.42)
+        let closing = shot == .play && now.lost
+        shut = clamp(shut + (closing ? dt : -dt / 0.42))
         let pace = (Street.far - 1) / Float(now.travel)
         ride += dt * ((now.moving && playing > 0.5 ? pace : 0) + mix.y * (reduceMotion ? 0.45 : 1.5))
         if ride > 9600 { ride -= 9600 }  // every pattern of the road fits into that
@@ -215,15 +234,19 @@ final class Show {
         if near > 0 {
             let t = 1 - pow(1 - near, 3), pose = dance(now, index, phase)
             // It fits between the far end of the road and the words at the top.
-            let over = inset.x + (shot == .home ? 104 : shot == .play ? 76 : 24)
-            let room = view.horizon + view.high * view.unit / 4.7 - over * k
-            let zoom = max(0.5, min(1.5, room / 176, view.width / 160))
-            street.giant(pose: pose.picture, jump: pose.jump, near: t, from: shownWorld.index % 2 == 0 ? 1 : -1, zoom: abs(zoom - 1) < 0.14 ? 1 : zoom, flash: max(0.7 * burst, (1 - t) * 0.3))
+            let over = inset.x + (shot == .home ? 104 : shot == .play ? 112 : 24)
+            let ground = view.horizon + view.high * view.unit / 4.7
+            var zoom = max(0.5, min(1.5, (ground - over * k) / 176, view.width / 160))
+            if abs(zoom - 1) < 0.09 { zoom = 1 }
+            let closer = 0.24 * danger * zoom, shake = reduceMotion ? 0 : 0.008 * danger * danger * Float(sin(clock / 0.017)), calm = 1 - 0.3 * danger
+            street.giant(
+                pose: angry ? 16 + pose.picture % 8 : pose.picture, jump: pose.jump, near: t, from: shownWorld.index % 2 == 0 ? 1 : -1, zoom: zoom + closer, flash: max(0.7 * burst, (1 - t) * 0.3), at: 0.5 + shake, foot: ground + 176 * closer,
+                tint: [1, calm, calm])
         }
         street.group(.ground)
         street.ground()
         street.group(.light)
-        street.power(scene, burst: burst)
+        street.power(scene, burst: burst, rage: angry ? danger : 0)
         street.air(scene)
 
         // The game itself.
@@ -254,13 +277,20 @@ final class Show {
         confetti()
         street.end()
         dim = mix.w * (shot == .check ? 0 : 1)
+        rage = danger * (0.72 + 0.28 * pulse)
+        hole = [0, 0, -1]
+        if shut > 0 {
+            let all = (view.width * view.width + view.height * view.height).squareRoot(), open = pow(1 - shut, 2.4)
+            let middle: SIMD2<Float> = street.body.map { [$0.x, $0.top + $0.h * 0.27] } ?? [view.width / 2, view.height * 0.3], small = street.body.map { $0.h * 0.3 } ?? view.width * 0.2
+            hole = [middle.x, middle.y, small + (all - small) * open]
+        }
     }
 
     /// The giant shows the next step. Without a song it just dances.
     private func dance(_ now: Now, _ index: Int, _ phase: Float) -> (picture: Int, jump: Float) {
         if reduceMotion { return (0, 0) }
-        let free = (Int(phase * 4) % 4 + (abs(index) % 2) * 4 + (hype > 0.5 || (shot == .results && triumph) ? 8 : 0), Float(0))
-        guard shot == .play, let next = now.tiles.first(where: { $0.note.time > now.time - 0.07 })?.note else { return free }
+        let free = (Int(phase * 4) % 4 + (abs(index) % 2) * 4 + (shot == .results && sore ? 16 : hype > 0.5 || (shot == .results && triumph) ? 8 : 0), Float(0))
+        guard shot == .play, !now.lost, let next = now.tiles.first(where: { $0.note.time > now.time - 0.07 })?.note else { return free }
         let gap = Float(next.time - now.time)
         if gap > 0.42 { return free }
         if next.pair { return (8 + (gap < 0.03 ? 0 : 4), 46 * sin(.pi * clamp(1 - gap / 0.34))) }

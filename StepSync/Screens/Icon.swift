@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The little pictures on buttons, drawn from twelve rows of twelve dots.
 struct Icon: Shape {
-    enum Name: String { case songs, plus, shoes, gear, back, prev, next, camera, touch, pause, flame, lock, light, flip, star, tour, cup, day, share, check, more, cross }
+    enum Name: String { case songs, plus, shoes, gear, back, prev, next, camera, touch, pause, flame, lock, light, flip, star, tour, cup, day, share, check, more, cross, heart }
     var name: Name
     init(_ name: Name) { self.name = name }
 
@@ -28,6 +28,7 @@ struct Icon: Shape {
         .share: ".....##.....|....####....|...######...|.....##.....|.....##.....|.##..##..##.|.##..##..##.|.##......##.|.##......##.|.##########.|.##########.|............",
         .check: "............|..........##|.........###|........###.|.......###..|##.....###..|###...###...|.###.###....|..#####.....|...###......|....#.......|............",
         .more: "............|............|............|............|.##..##..##.|.##..##..##.|............|............|............|............|............|............",
+        .heart: "............|..###..###..|.##########.|############|############|############|.##########.|..########..|...######...|....####....|.....##.....|............",
         .cross: "............|.##......##.|.###....###.|..###..###..|...######...|....####....|....####....|...######...|..###..###..|.###....###.|.##......##.|............",
     ]
     private static let paths: [Name: Path] = dots.mapValues { text in

@@ -11,6 +11,7 @@ On January 1, 2027 the user tried the first app on TestFlight, the website in a 
 | Tiles    | Not “just repetitive left, right”. Long holds while the other foot goes on, the same foot twice, both feet at once, also for the player’s own music. From a video they showed: “Don’t actually copy the design”                 |
 | Input    | No pose model and no rings on the toes. That version noticed nothing on their real iPhone. Movement on the left or right side counts, which they called “not perfect, but it’s acceptable”                                     |
 | Videos   | “dont collect and keep videos”. Nothing is recorded or sent                                                                                                                                                                   |
+| Losing   | “the game doesn't punish mistakes enough”. An energy bar apart from Fever, less tolerance on harder levels, a screen that gets “redder and redder” and an angrier giant, “until when it hits to zero it closes and says failed”. Then a pop-up with five seconds and “not now”: $2.99 to go on “right where you stopped at”, and one free continue a day with Pro |
 | Business | App Store, a free and a paid tier, many songs                                                                                                                                                                                 |
 
 ## Rules that must not be broken
@@ -42,13 +43,31 @@ A low-resolution street that is enlarged without smoothing, so every dot is squa
 
 Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of a song, and `Core/Choreographer.swift`, which writes phrases for them. The same song always gets the same steps.
 
+## Energy and losing
+
+`Round` starts with a full bar. What a miss costs and a perfect step gives back is in `Round.Rules`:
+
+| Level  | A miss | Misses in a row | A perfect step |
+| ------ | -----: | --------------: | -------------: |
+| Easy   |    7 % |              15 |          3.5 % |
+| Normal |   10 % |              10 |          2.5 % |
+| Hard   |   13 % |               8 |          1.8 % |
+| Expert |   17 % |               6 |          1.4 % |
+
+- With the camera, mistakes cost 30 % less, because it overlooks some steps. Nobody should pay for that.
+- A finale costs 25 % more, the very first song half. Letting go of a hold counts as a miss with fingers and as half of one with the camera. Extra taps cost a third, moving in a Freeze a whole one, a failed Shuffle half.
+- Below half, `Show` turns the street red from the edges inward and brings the giant closer. Near 40 % it switches to the third row of its pictures, with red fire. Below 30 % there is a heartbeat on every beat.
+- At zero `Game` slows the song down, the picture closes around the face, and `Store.offer()` decides what comes next: a continue that is already paid for, the free one of the day with Pro, or a new one for the price Apple reports. Without any of them the results come right away.
+- The five seconds stand still while Apple asks for the payment. A paid continue is written down before the transaction is finished, and kept for the next lost song if something comes in between.
+- While Pro is not for sale, everyone has one free continue a day.
+
 ## Tested
 
 | Where                     | What                                                                                                                                                                          |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any computer              | 23 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work. Still feet may not count as a step |
-| Simulator, by itself      | Two whole songs at 60 pictures a second, one with the camera and drawn feet                                                                                                   |
-| Simulator, tapped through | The first start, double tap and pinch, the tour, pause, the camera check, a song from Files, a video from Photos, search, shoes, settings, and the next stage after a whole song |
+| Any computer              | 27 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work. Still feet may not count as a step |
+| Simulator, by itself      | Two whole songs at 60 pictures a second, one with the camera and drawn feet, and a third one that is lost                                                                                                   |
+| Simulator, tapped through | The first start, double tap and pinch, the tour, pause, the camera check, a song from Files, a video from Photos, search, shoes, settings, the next stage after a whole song, and losing, going on and losing again |
 
 Not tested: **anything on a real iPhone**. That means the real camera, the delay of the real speaker, vibration, purchases, and adding a song or a video.
 

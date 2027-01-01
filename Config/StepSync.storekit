@@ -3,6 +3,21 @@
   "nonRenewingSubscriptions": [],
   "products": [
     {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6700000004",
+      "localizations": [
+        {
+          "description": "Go on right where you lost the song",
+          "displayName": "Continue",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "site.mamar.stepsync.continue",
+      "referenceName": "Continue",
+      "type": "Consumable"
+    },
+    {
       "displayPrice": "29.99",
       "familyShareable": false,
       "internalID": "6700000003",

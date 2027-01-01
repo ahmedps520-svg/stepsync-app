@@ -11,7 +11,7 @@ struct ResultsView: View {
     private let p = Profile.shared
     private let small = UIScreen.main.bounds.height < 700
 
-    private var title: String { !o.passed ? "So close" : o.full ? "Not one missed" : ["Warming up", "Good start", "Well stepped", "On the beat"][o.stars] }
+    private var title: String { !o.passed ? "Failed" : o.full ? "Not one missed" : ["Warming up", "Good start", "Well stepped", "On the beat"][o.stars] }
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 0)
@@ -51,7 +51,7 @@ struct ResultsView: View {
                 }
             }
             .padding(.top, 16)
-            Text("\(Int((o.accuracy * 100).rounded()))% on time, \(o.combo) in a row, \(o.steps) steps.\(hint)").padding(.top, 10)
+            Text((o.passed ? "" : "You made it through \(Int((o.reached * 100).rounded()))% of the song. ") + "\(Int((o.accuracy * 100).rounded()))% on time, \(o.combo) in a row, \(o.steps) steps.\(hint)").padding(.top, 10)
             HStack(spacing: 12) {
                 Text("Level \(p.level)")
                 Meter(value: bars ? p.progress : before, height: 12)

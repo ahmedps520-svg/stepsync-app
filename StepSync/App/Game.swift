@@ -13,7 +13,8 @@ struct Plan: Equatable {
     var first = false  // the very first round explains itself
 
     var rate: Double { stage?.twist == .fast ? 1.12 : 1 }
-    var canFail: Bool { stage?.twist == .boss }
+    /// What mistakes cost, compared to other songs.
+    var toll: Double { stage?.twist == .boss ? 1.25 : first ? 0.5 : 1 }
     var windows: Double { stage?.twist == .sharp ? 0.72 : 1 }
 }
 
@@ -32,6 +33,8 @@ struct Outcome: Equatable {
     var holds: Int
     var full: Bool
     var seconds: Double
+    /// How much of the song was played, from 0 to 1.
+    var reached: Double
     /// Seconds the steps were late on average, early ones are negative.
     var late: Double
 
@@ -49,7 +52,7 @@ struct Outcome: Equatable {
 /// One game, from the camera check to the last tile.
 @MainActor @Observable
 final class Game {
-    enum Phase: Equatable { case loading, check, counting, playing, paused, over }
+    enum Phase: Equatable { case loading, check, counting, playing, paused, over, lost }
     struct Verdict: Equatable {
         var id = 0
         var foot: Foot
@@ -73,7 +76,7 @@ final class Game {
     private(set) var multiplier = 1
     private(set) var charge = 0.0
     private(set) var isFever = false
-    private(set) var energy = 0.7
+    private(set) var energy = 1.0
     private(set) var progress = 0.0
     /// How loud the song is from start to end, as bars of 1 to 8.
     private(set) var wave: [Int] = []
@@ -81,6 +84,11 @@ final class Game {
     private(set) var banner: Banner?
     private(set) var count: Int?
     private(set) var failed = false
+    /// How a lost song can go on, and the seconds to decide.
+    private(set) var offer: Store.Offer?
+    private(set) var left = 0
+    private(set) var buying = false
+    private(set) var notice: String?
     /// Which feet showed a step in the check before the song.
     private(set) var checked = [false, false]
     /// How many steps of each foot the camera saw in the check.
@@ -108,11 +116,15 @@ final class Game {
     @ObservationIgnored private var lates: [Double] = []
     @ObservationIgnored private var until = 0.0  // host time the countdown ends
     @ObservationIgnored private var resumeAt: Double?
+    @ObservationIgnored private var lostAt = 0.0
+    @ObservationIgnored private var lastBeat = 0
     @ObservationIgnored private var lastBuzz = 0.0
     @ObservationIgnored private var checkedAt: Double?
     @ObservationIgnored private var closed = false
     /// For the tests in the simulator: plays by itself.
     @ObservationIgnored var robot: Double?
+    /// From this second on it only makes mistakes.
+    @ObservationIgnored var gives = Double.infinity
     /// For the tests in the simulator: the drawn feet step by themselves.
     @ObservationIgnored var dances: String?
 
@@ -136,7 +148,7 @@ final class Game {
             let chart = await Task.detached(priority: .userInitiated) { [plan] in Choreographer.chart(for: music, level: plan.level, seed: song.id) }.value
             guard !chart.notes.isEmpty else { throw Analysis.Problem.noBeat }
             self.music = music
-            let round = Round(chart: chart, rules: .init(level: plan.level, camera: usesFeet, canFail: plan.canFail, windows: plan.windows))
+            let round = Round(chart: chart, rules: .init(level: plan.level, camera: usesFeet, windows: plan.windows, toll: plan.toll))
             round.report = { [weak self] in self?.react($0) }
             self.round = round
             wave = Self.wave(of: music)
@@ -234,6 +246,8 @@ final class Game {
         now.tiles = round.tiles[start...]
         now.zones = round.chart.zones
         now.fever = isFever
+        now.energy = Float(round.energy)
+        now.lost = failed
         if film == nil { for i in 0...1 { lift[i] += ((down[i] > 0 ? 0 : 1) - lift[i]) * (down[i] > 0 ? 0.6 : 0.15) } }
         now.lift = lift
         now.film = film
@@ -243,7 +257,7 @@ final class Game {
     private func play(_ host: Double, _ round: Round, _ music: Analysis) {
         player.settle()
         let time = player.heard(at: host)
-        if robot != nil { autoplay(time, round) }
+        if robot != nil, time < gives { autoplay(time, round) }
         round.update(time - (usesFeet ? 0 : timing.offset), down: down.map { $0 > 0 }, grace: usesFeet && robot == nil ? 0.2 : 0)
         if usesFeet { camera.expectBoth(round.wantsBoth(at: time - timing.offset)) }
         if let drop = drops.first, time >= drop {
@@ -252,6 +266,14 @@ final class Game {
                 show.drop()
                 player.effect(.drop, volume: 0.5)
                 Haptics.thump()
+            }
+        }
+        let beat = Int(music.beat(at: time).rounded(.down))
+        if beat != lastBeat {
+            lastBeat = beat
+            if round.energy < 0.3, !round.failed {
+                player.effect(.heart, volume: 0.8)
+                Haptics.beat()
             }
         }
         if host - lastBuzz > 0.09, round.tiles.contains(where: { $0.active }) {
@@ -392,15 +414,91 @@ final class Game {
             } else { banner = nil }
         case .failed:
             failed = true
+            energy = 0
             phase = .over
+            (verdict, banner) = (nil, nil)
+            lostAt = max(0, player.heard() - 1.2)
             player.slowDown()
             player.effect(.lose, volume: 0.8)
             Haptics.failure()
             Task {
-                try? await Task.sleep(for: .seconds(1.6))
-                close(passed: false)
+                try? await Task.sleep(for: .seconds(1.9))
+                propose()
             }
         }
+    }
+
+    // MARK: - After a lost song
+
+    /// Seconds to decide whether to go on.
+    private static let patience: Int = {
+        #if targetEnvironment(simulator)
+        // The tests need longer to find the buttons than people do.
+        if ProcessInfo.processInfo.arguments.contains("-patient") { return 60 }
+        #endif
+        return 5
+    }()
+    private func propose() {
+        guard !closed else { return }
+        offer = Store.shared.offer()
+        guard offer != nil else {
+            close(passed: false)
+            return
+        }
+        left = Self.patience
+        phase = .lost
+        player.effect(.count, volume: 0.6)
+        Task {
+            var tenths = 0
+            while phase == .lost, left > 0 {
+                try? await Task.sleep(for: .milliseconds(100))
+                // The clock stands still while Apple asks for the payment.
+                if buying || UIApplication.shared.applicationState != .active { continue }
+                tenths += 1
+                if tenths % 10 > 0 { continue }
+                left -= 1
+                if left > 0, phase == .lost { player.effect(.count, volume: 0.6) }
+            }
+            if phase == .lost { decline() }
+        }
+    }
+    func decline() {
+        guard phase == .lost, !buying else { return }
+        phase = .over
+        close(passed: false)
+    }
+    func goOn() {
+        guard phase == .lost, !buying, let offer else { return }
+        notice = nil
+        switch offer {
+        case .free:
+            Profile.shared.useContinue()
+            revive()
+        case .kept: if Store.shared.useContinue() { revive() }
+        case .paid:
+            buying = true
+            Task {
+                let paid = await Store.shared.buyContinue()
+                buying = false
+                // Without this song it stays for the next one.
+                if paid, phase == .lost, Store.shared.useContinue() {
+                    revive()
+                    return
+                }
+                notice = Store.shared.problem
+                Store.shared.problem = nil
+                left = max(left, notice == nil ? 3 : Self.patience)
+            }
+        }
+    }
+    /// Goes on right where the song stopped, after a short countdown.
+    private func revive() {
+        guard let round else { return }
+        round.revive()
+        (failed, offer, energy, combo, down) = (false, nil, 1, 0, [0, 0])
+        player.effect(.star)
+        Haptics.success()
+        countdown(from: lostAt)
     }
 
     // MARK: - Pausing and ending
@@ -410,6 +508,7 @@ final class Game {
         if phase == .playing {
             resumeAt = max(0, player.heard() - 1.2)
             player.pause()
+            round?.rest()
         }
         count = nil
         phase = .paused
@@ -439,7 +538,7 @@ final class Game {
         }
         outcome = Outcome(
             plan: plan, passed: passed, score: round.score, stars: round.stars, accuracy: round.accuracy, combo: round.longest, counts: round.counts, steps: max(round.steps, round.counts[0] + round.counts[1] + round.counts[2]),
-            fevers: fevers, zones: round.bonuses, holds: holds, full: round.fullCombo, seconds: player.heard(), late: lates.isEmpty ? 0 : lates.reduce(0, +) / Double(lates.count))
+            fevers: fevers, zones: round.bonuses, holds: holds, full: round.fullCombo, seconds: player.heard(), reached: min(1, player.heard() / max(1, player.duration)), late: lates.isEmpty ? 0 : lates.reduce(0, +) / Double(lates.count))
     }
     /// Leaves without a result.
     func quit() {

@@ -1,3 +1,4 @@
+import StoreKitTest
 import XCTest
 
 /// Taps through the app like a player would. Every test leaves pictures.
@@ -198,6 +199,37 @@ final class TapTests: XCTestCase {
         button("Tour").tap()
         sleep(1)
         picture("tour-after")
+    }
+
+    /// Nobody steps, so the song is lost. Then it goes on, and is lost again.
+    func test7LosingAndGoingOn() throws {
+        let config = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Config/StepSync.storekit").standardizedFileURL
+        let shop = try SKTestSession(contentsOf: config)
+        shop.disableDialogs = true
+        shop.clearTransactions()
+        enter()
+        app.terminate()
+        app.launchArguments = ["-patient"]
+        app.launch()
+        button("Play", 15).tap()
+        let no = app.buttons["Not now"].firstMatch, pause = app.buttons["Pause"].firstMatch
+        XCTAssertTrue(no.waitForExistence(timeout: 100))
+        picture("lost")
+        let paid = app.buttons["Continue for $2.99"].firstMatch, free = app.buttons["Free continue"].firstMatch
+        print("LOST OFFER paid \(paid.exists), free \(free.exists)")
+        (paid.exists ? paid : free).tap()
+        XCTAssertTrue(pause.waitForExistence(timeout: 20))
+        sleep(5)
+        picture("went-on")
+        // The free one of today is used, so only a paid one is offered again.
+        let again = app.buttons["Again"].firstMatch, end = Date() + 100
+        while !again.exists, Date() < end { if no.exists, no.isHittable { no.tap() } else { usleep(400_000) } }
+        XCTAssertTrue(again.exists)
+        text("Failed")
+        sleep(1)
+        picture("lost-results")
+        button("Done").tap()
+        _ = button("Play")
     }
 
     func test5EverythingElse() {

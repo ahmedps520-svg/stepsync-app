@@ -62,7 +62,7 @@ final class Street {
     private(set) var view = View()
     private var kit = Kit.all[0]
     /// Where the giant stands, for its fire.
-    private var body: (x: Float, top: Float, w: Float, h: Float, z: Float)?
+    private(set) var body: (x: Float, top: Float, w: Float, h: Float, z: Float)?
 
     deinit { corners.deallocate() }
     var bytes: UnsafeRawBufferPointer { UnsafeRawBufferPointer(UnsafeMutableBufferPointer(rebasing: corners[0..<4 * count])) }
@@ -210,21 +210,23 @@ final class Street {
         lie(.curb, [1, 0, 1, 1], 1.04, 1.13, 0.3, end, 0.02, fog: 1)
     }
 
-    /// `pose` is one of 16 pictures of the giant, `near` how far it has come in.
-    func giant(pose: Int, jump: Float, near: Float, from: Float, zoom: Float, flash: Float) {
-        let z: Float = 4.7, w = 160 * zoom, h = 176 * zoom, y = view.horizon + view.high * view.unit / z
-        let x = view.width / 2 - w / 2 + (1 - near) * from * (view.width / 2 + w)
+    /// `pose` is one of 24 pictures of the giant: it dances, cheers or is furious.
+    /// `near` says how far it has come in, `foot` where it stands.
+    func giant(pose: Int, jump: Float, near: Float, from: Float, zoom: Float, flash: Float, at: Float = 0.5, foot: Float? = nil, tint: Color3 = Ink.white) {
+        let z: Float = 4.7, w = 160 * zoom, h = 176 * zoom, y = foot ?? view.horizon + view.high * view.unit / z
+        let x = view.width * at - w / 2 + (1 - near) * from * (view.width / 2 + w)
         let top = y - h + 3 * zoom - jump - (1 - near) * h * 0.35
         let u = kit.giant.x + 160 * Float(pose % 8), v = kit.giant.y + 176 * Float(pose >> 3)
         body = (x + w / 2, top, w, h, z)
-        flat(.kit, [u, v, u + 160, v + 176], x.rounded(), top.rounded(), w, h, z, flash: flash)
+        flat(.kit, [u, v, u + 160, v + 176], x.rounded(), top.rounded(), w, h, z, tint, flash: flash)
     }
     /// Rays and fire behind it.
-    func power(_ s: Scene, burst: Float) {
-        guard let body, s.hype > 0.01 else { return }
+    func power(_ s: Scene, burst: Float, rage: Float = 0) {
+        let hype = max(s.hype, rage), hot: Color3 = rage > 0 ? [1, 0.12, 0.18] : s.place.hot
+        guard let body, hype > 0.01 else { return }
         let t = Float(s.time.truncatingRemainder(dividingBy: 1000)), r = body.h * (1.25 + 0.5 * burst), fw = body.w * 1.34, fh = body.h * 1.5
-        flat(.rays, Self.round, body.x - r, body.top + body.h * 0.45 - r, 2 * r, 2 * r, body.z + 0.4, s.place.hot, 0.42 * s.hype, light: 0.5, flash: t)
-        flat(.fire, [-1, 0, 1, 1], body.x - fw / 2, body.top + body.h * 1.03 - fh, fw, fh, body.z + 0.1, s.place.hot, s.hype, light: 1, flash: t)
+        flat(.rays, Self.round, body.x - r, body.top + body.h * 0.45 - r, 2 * r, 2 * r, body.z + 0.4, hot, 0.42 * hype, light: 0.5, flash: t)
+        flat(.fire, [-1, 0, 1, 1], body.x - fw / 2, body.top + body.h * 1.03 - fh, fw, fh, body.z + 0.1, hot, hype, light: 1, flash: t)
     }
 
     /// Snow, petals, embers: whatever floats around in this place.

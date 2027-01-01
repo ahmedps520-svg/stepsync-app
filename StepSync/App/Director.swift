@@ -68,6 +68,13 @@ final class Director: NSObject, MTKViewDelegate {
         case "card": go(.songs); chosen = plan(.fingers)
         case "stage": if let s = Tour.next(p.save), let song = Library.shared.song(s.song) { go(.tour); propose(Plan(song: song, level: s.level, input: .feet, stage: s)) }
         case "play", "first": if let plan = plan(.fingers) { play(plan) }
+        case "lose":
+            // Plays well for a while and then not at all.
+            if let plan = plan(.fingers) {
+                Store.shared.pretended = "$2.99"
+                play(plan)
+                game?.gives = 16
+            }
         case "feet", "check":
             // Here the drawn feet play, seen through the camera.
             if let plan = plan(.feet) {
@@ -83,7 +90,7 @@ final class Director: NSObject, MTKViewDelegate {
             while true {
                 try? await Task.sleep(for: .seconds(5))
                 let g = game
-                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", painter?.load ?? 0)) ms, problem \(g?.problem ?? "none"), card \(chosen?.song.id ?? "none")")
+                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) energy \(String(format: "%.2f", g?.energy ?? 1)) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", painter?.load ?? 0)) ms, problem \(g?.problem ?? "none"), card \(chosen?.song.id ?? "none")")
                 if let o = outcome, g == nil { print("ROBOT result \(o.score) stars \(o.stars) counts \(o.counts) combo \(o.combo) holds \(o.holds) zones \(o.zones) fevers \(o.fevers) full \(o.full)") }
                 before = drawn
             }
@@ -135,6 +142,7 @@ final class Director: NSObject, MTKViewDelegate {
         case .results:
             show.shot = .results
             show.triumph = outcome?.isGood == true
+            show.sore = outcome?.passed == false
         case .tour, .songs: show.shot = .plain
         }
         if to == .home, let song = front { listen(song) }

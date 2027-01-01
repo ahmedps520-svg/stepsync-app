@@ -3,7 +3,7 @@ import Foundation
 
 /// Short effects, computed when the app starts.
 enum Sound: CaseIterable {
-    case perfect, great, good, miss, held, tap, back, count, go, fever, drop, star, freeze, shuffle, win, lose, level
+    case perfect, great, good, miss, held, tap, back, count, go, fever, drop, star, freeze, shuffle, win, lose, level, heart
 
     private struct Mixer {
         var left: [Float], right: [Float]
@@ -112,6 +112,10 @@ enum Sound: CaseIterable {
         case .level:
             m = Mixer(1.4)
             for (i, f) in [Float(659), 784, 988, 1319, 1568, 1976].enumerated() { m.tone(f, at: 0.07 * Float(i), length: 0.9, volume: 0.12, pan: i % 2 == 0 ? -0.5 : 0.5) }
+        case .heart:
+            m = Mixer(0.4)
+            m.tone(92, 40, length: 0.2, volume: 0.9)
+            m.tone(80, 38, at: 0.16, length: 0.2, volume: 0.55)
         }
         guard let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(m.left.count)), let out = b.floatChannelData else { return nil }
         b.frameLength = b.frameCapacity

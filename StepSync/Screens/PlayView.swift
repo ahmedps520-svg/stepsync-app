@@ -9,15 +9,16 @@ struct PlayView: View {
             let inset = g.safeAreaInsets, full = CGSize(width: g.size.width, height: g.size.height + inset.top + inset.bottom)
             ZStack(alignment: .topLeading) {
                 if !feet { TouchPad(game: game).ignoresSafeArea() }
-                if [.playing, .over, .paused, .counting].contains(game.phase) { Hud(game: game).allowsHitTesting(game.phase == .playing) }
+                if [.playing, .over, .paused, .counting].contains(game.phase) { Hud(game: game, bare: game.failed).allowsHitTesting(game.phase == .playing) }
                 Group {
                     if game.phase == .playing || game.phase == .over { words(full, inset) }
-                    sign.frame(width: full.width).offset(y: full.height * 0.27 - inset.top)
+                    sign.frame(width: full.width).offset(y: full.height * (game.failed ? 0.42 : 0.27) - inset.top)
                     if let n = game.count { counting(n).frame(width: full.width).offset(y: full.height * 0.3 - inset.top) }
                 }
                 .allowsHitTesting(false)
                 if game.phase == .check { CheckView(game: game).transition(.opacity) }
                 if game.phase == .paused { PauseView(game: game).transition(.opacity) }
+                if game.phase == .lost { LostView(game: game).transition(.opacity) }
                 if let problem = game.problem { Trouble(game: game, text: problem) }
             }
             .animation(.easeOut(duration: 0.18), value: game.phase)
@@ -37,7 +38,7 @@ struct PlayView: View {
     }
     @ViewBuilder private var sign: some View {
         if let b = game.banner, game.phase == .playing { Sign(title: b.title, text: b.text, color: color(b.kind)).transition(.scale(scale: 1.3).combined(with: .opacity)) }
-        if game.phase == .over { Sign(title: game.failed ? "No energy" : "Done!", color: game.failed ? .bad : .gold) }
+        if game.phase == .over { Sign(title: game.failed ? "Failed" : "Done!", color: game.failed ? .foot(.left) : .gold) }
     }
     private func color(_ kind: Game.Banner.Kind) -> Color {
         switch kind {
@@ -103,10 +104,13 @@ struct PlayView: View {
     }
 }
 
-/// The card of the song with its waves, the points, Fever and energy.
+/// The card of the song with its waves and points, the energy and Fever.
 struct Hud: View {
     let game: Game
+    /// Only the energy is left to see, once it is gone.
+    var bare = false
     @State private var spin = false
+    @State private var hurt = false
     var body: some View {
         let song = game.plan.song
         VStack(spacing: 18) {
@@ -124,21 +128,31 @@ struct Hud: View {
                 .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 8).plate()
                 Tool(.pause, "Pause") { game.pause() }
             }
-            HStack(spacing: 22) {
-                gauge("Fever", game.charge, game.isFever ? Color(hex: 0xff9430) : .gold)
-                if game.plan.canFail { gauge("Energy", game.energy, game.energy < 0.3 ? .foot(.left) : Color(hex: 0x54d97a)) }
+            .opacity(bare ? 0 : 1).accessibilityHidden(bare)
+            HStack(spacing: 13) {
+                let color = game.energy > 0.5 ? Color(hex: 0x54d97a) : game.energy > 0.3 ? .gold : .foot(.left)
+                HStack(spacing: 12) {
+                    Icon(.heart).fill(hurt ? .white : color).frame(width: 24, height: 24).outlined(.edge, 2).scaleEffect(hurt ? 1.35 : 1)
+                    Meter(value: game.energy, color: hurt ? .white : color, height: 15)
+                }
+                .accessibilityElement().accessibilityLabel("Energy").accessibilityValue("\(Int((game.energy * 100).rounded())) percent")
+                flame.opacity(bare ? 0 : 1)
             }
-            .frame(maxWidth: game.plan.canFail ? .infinity : 190, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
+            .onChange(of: game.energy) { old, new in
+                guard new < old - 0.02 else { return }
+                hurt = true
+                withAnimation(.easeOut(duration: 0.3)) { hurt = false }
+            }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20).padding(.top, 6)
     }
-    private func gauge(_ title: String, _ value: Double, _ color: Color) -> some View {
-        HStack(spacing: 11) {
-            Text(title).font(.text(18)).outlined(.edge, 1.5)
-            Meter(value: value, color: color, height: 10)
-        }
-        .accessibilityElement().accessibilityLabel(title).accessibilityValue("\(Int(value * 100)) percent")
+    /// Good steps fill the flame. When it is full, Fever begins.
+    private var flame: some View {
+        Icon(.flame).fill(Color(hex: 0x4a2f8a))
+            .overlay { Icon(.flame).fill(game.isFever ? Color(hex: 0xff9430) : .gold).mask(alignment: .bottom) { Rectangle().frame(height: (28 * game.charge).rounded()) } }
+            .frame(width: 28, height: 28).outlined(.edge, 2).scaleEffect(game.isFever ? 1.15 : 1)
+            .accessibilityElement().accessibilityLabel("Fever").accessibilityValue("\(Int(game.charge * 100)) percent")
     }
 }
 /// How loud the song is, and how much of it is over.
@@ -250,6 +264,42 @@ struct PauseView: View {
             MainButton("Start over", .violet) { Director.shared.again() }
             MainButton("Leave", .violet) { Director.shared.quit() }
         }
+    }
+}
+/// Five seconds to go on with a lost song.
+struct LostView: View {
+    let game: Game
+    private var title: String {
+        if game.buying { return "One moment" }
+        return switch game.offer {
+        case .paid(let price): "Continue for \(price)"
+        case .kept: "Use my continue"
+        default: "Free continue"
+        }
+    }
+    private var note: String {
+        if let notice = game.notice { return notice }
+        let pro = Store.shared.pro
+        return switch game.offer {
+        case .paid: pro ? "Today’s free continue is used." : "With Step Sync Pro, one continue a day is free."
+        case .kept: "You already paid for this one."
+        default: pro ? "Your free continue of the day, with Pro." : "You get one free continue a day."
+        }
+    }
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            Text("Continue?").font(.big(28)).outlined(.edge, 4, drop: 4).accessibilityAddTraits(.isHeader)
+            Text("\(game.left)").font(.big(72)).foregroundStyle(Color.gold).shadow(color: Color(hex: 0xb85a10), radius: 0, y: 6).contentTransition(.identity).padding(.vertical, 18).opacity(game.buying ? 0.35 : 1).accessibilityLabel("\(game.left) seconds left")
+            Text("You made it through \(Int((game.progress * 100).rounded()))% of \(game.plan.song.title). Go on right where you stopped, with full energy.").font(.text(22)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8).padding(.bottom, 24)
+            VStack(spacing: 18) {
+                MainButton(title, size: 17) { game.goOn() }
+                MainButton("Not now", .violet, size: 17) { game.decline() }
+            }
+            .disabled(game.buying)
+            Text(note).font(.text(18)).foregroundStyle(Color.soft).multilineTextAlignment(.center).lineLimit(3).frame(minHeight: 46, alignment: .top).padding(.top, 14)
+        }
+        .padding(.horizontal, 28).padding(.bottom, 8)
     }
 }
 struct Trouble: View {

@@ -13,7 +13,7 @@ mkdir -p "$store/File Provider Storage" && cp Tests/Files/Kitchen.mp3 "$store/Fi
 xcodebuild -project StepSync.xcodeproj -scheme StepSync -configuration Debug -destination "id=$device" \
   -derivedDataPath build -resultBundlePath taps.xcresult test > taps.log 2>&1
 result=$?
-grep -E "error:|LOST TAP|Test Case .*(passed|failed)|\*\* TEST" taps.log | sort -u | cut -c1-400
+grep -E "error:|LOST |Test Case .*(passed|failed)|\*\* TEST" taps.log | sort -u | cut -c1-400
 [ $result = 0 ] || grep -A60 "^ *.*Application, 0x" taps.log | cut -c1-200 | head -260
 xcrun xcresulttool export attachments --path taps.xcresult --output-path taps > /dev/null
 python3 - <<'P'

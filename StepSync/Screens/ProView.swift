@@ -16,7 +16,7 @@ struct ProView: View {
                     ShoePicture(id: "prism", width: 88).rotationEffect(.degrees(8))
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 14).plate(Color(hex: 0x3a1d78), top: Color(hex: 0x7a5be0)).padding(.bottom, 22)
-                ForEach(["As many songs a day as you like", "All eight places of the tour", "Every song in the game", "Any number of your own songs", "Solid Gold and Prism shoes"], id: \.self) { text in
+                ForEach(["As many songs a day as you like", "All eight places of the tour", "Every song in the game", "Any number of your own songs", "One free continue a day when you lose", "Solid Gold and Prism shoes"], id: \.self) { text in
                     HStack(spacing: 14) {
                         Icon(.check).fill(Color(hex: 0x54d97a)).frame(width: 22, height: 22)
                         Text(text).font(.text(23))

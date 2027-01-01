@@ -16,6 +16,8 @@ enum Haptics {
         if j == .perfect { strong.impactOccurred(intensity: 1) } else { soft.impactOccurred(intensity: j == .great ? 0.9 : 0.6) }
     }
     static func holding() { if isOn { soft.impactOccurred(intensity: 0.35) } }
+    /// A heartbeat, when the energy is nearly gone.
+    static func beat() { if isOn { heavy.impactOccurred(intensity: 0.6) } }
     static func thump() { if isOn { heavy.impactOccurred(intensity: 1) } }
     static func select() { if isOn { pick.selectionChanged() } }
     static func success() { if isOn { notice.notificationOccurred(.success) } }

@@ -17,7 +17,7 @@ struct Stage: Identifiable, Equatable, Hashable {
             case .none: ""
             case .fast: "The song runs faster than usual."
             case .sharp: "Steps have to be closer to the beat."
-            case .boss: "Every miss costs energy. Keep some until the end."
+            case .boss: "Mistakes cost more energy than usual."
             }
         }
     }

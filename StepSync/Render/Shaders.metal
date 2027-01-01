@@ -206,7 +206,7 @@ fragment Paint streetFragment(
         float t = in.more.z;
         float2 p = float2(uv.x, 1 - uv.y);  // y from the feet up
         float n = noise(float2(p.x * 5, p.y * 5 - t * 5.5)) * 0.6 + noise(float2(p.x * 11 + 3, p.y * 10 - t * 9)) * 0.4;
-        float v = (1 - abs(p.x) * (1.05 + 0.9 * p.y) + (n - 0.5) * 1.15 - p.y * 0.62) * soft(0, 0.1, p.y) + bayer(pixel) * 0.1;
+        float v = (1 - abs(p.x) * (1.05 + 0.9 * p.y) + (n - 0.5) * 1.15 - p.y * 0.62) * soft(0, 0.1, p.y) * (1 - soft(0.5, 1, p.y)) + bayer(pixel) * 0.1;
         if (v < 0.22) discard_fragment();
         c = v > 0.62 ? float3(1, 0.97, 0.78) : v > 0.46 ? mix(in.tint.rgb, float3(1, 0.95, 0.5), 0.55) : v > 0.32 ? in.tint.rgb : in.tint.rgb * float3(0.85, 0.4, 0.45);
         alpha *= v > 0.32 ? 0.95 : 0.6;
@@ -277,7 +277,7 @@ fragment float4 blurFragment(float4 position [[position]], constant float4& way 
 // `last`: how large a pixel of the game is, how far the picture has dissolved
 // into the night, and how dark it is.
 fragment float4 finalFragment(
-    float4 position [[position]], constant float4& last [[buffer(0)]], constant float4& night [[buffer(1)]], texture2d<float> from [[texture(0)]], texture2d<float> close [[texture(1)]], texture2d<float> wide [[texture(2)]]
+    float4 position [[position]], constant float4& last [[buffer(0)]], constant float4& night [[buffer(1)]], constant float4& hole [[buffer(2)]], texture2d<float> from [[texture(0)]], texture2d<float> close [[texture(1)]], texture2d<float> wide [[texture(2)]]
 ) {
     constexpr sampler smooth(filter::linear, address::clamp_to_edge);
     float2 size = float2(from.get_width(), from.get_height()), p = min(floor(position.xy / last.x), size - 1), uv = (p + 0.5) / size;
@@ -287,6 +287,16 @@ fragment float4 finalFragment(
     c = c / (1 + max(0.0, max(c.r, max(c.g, c.b)) - 1) * 0.75);
     float2 v = uv - 0.5;
     c *= (1 - 0.5 * dot(v, v)) * (1 - last.z);
+    if (last.w > 0) {  // nearly out of energy: everything turns red, from the edges inward
+        float edge = smoothstep(0.18, 0.62, length(v * float2(1.05, 0.85))), y = dot(c, float3(0.3, 0.59, 0.11));
+        c = mix(c, float3(y * 1.15 + 0.05, y * 0.16, y * 0.2), last.w * (0.34 + 0.5 * edge));
+        c += float3(0.6, 0.015, 0.04) * last.w * edge * edge;
+    }
     c = floor(c * 26 + b) / 26;  // few colors, like an old console
+    if (hole.z >= 0) {  // the picture closes around the giant
+        float d = length(p - hole.xy) - hole.z;
+        if (d > 3) c = night.rgb * 0.6;
+        else if (d > 0) c = float3(1, 0.16, 0.24);
+    }
     return float4(c, 1);
 }

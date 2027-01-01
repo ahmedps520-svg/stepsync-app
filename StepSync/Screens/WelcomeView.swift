@@ -19,7 +19,8 @@ struct WelcomeView: View {
                     rule(Color(hex: 0xf0243f), "Red tiles are for your left foot, cyan ones for the right. Step when a tile lands in its frame.", .foot(.right))
                     rule(Color(hex: 0xf0243f), "Long tile: keep that foot down until it is gone.")
                     rule(.gold, "Joined tiles: both feet at once.")
-                    rule(Color(hex: 0xbdeaff), "Ice: freeze. Gold road: step as fast as you can.").padding(.bottom, 8)
+                    rule(Color(hex: 0xbdeaff), "Ice: freeze. Gold road: step as fast as you can.")
+                    rule(Color(hex: 0x54d97a), "Mistakes empty the bar with the heart. When it is empty, the song is lost.").padding(.bottom, 8)
                     MainButton("Next") { next() }
                 default:
                     head("How will you play?")

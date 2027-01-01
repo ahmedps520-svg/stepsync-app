@@ -51,6 +51,9 @@ struct Save: Codable {
     var daily: Int?  // the score of the daily challenge
     var missions: [String: Double] = [:]
     var claimed: [String] = []
+    /// The day of the last free continue. New values have to be optional, or the
+    /// progress of everyone who played before is lost.
+    var continueDay: String?
 }
 
 struct Mission: Identifiable, Equatable {
@@ -108,6 +111,11 @@ final class Profile {
         save.daily = nil
         save.missions = [:]
         save.claimed = []
+        store()
+    }
+    var usedContinue: Bool { save.continueDay == localDay }
+    func useContinue() {
+        save.continueDay = localDay
         store()
     }
     private func yesterday() -> String {

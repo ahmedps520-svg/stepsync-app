@@ -37,8 +37,13 @@ final class Round {
     struct Rules {
         var level: Level
         var camera: Bool
-        var canFail = false
         var windows = 1.0  // smaller in some challenges
+        var toll = 1.0  // what mistakes cost, compared to other songs
+        /// How much energy a mistake costs, and what a perfect step gives back.
+        /// Nobody survives 15, 10, 8 or 6 misses in a row.
+        /// The camera misses some steps that the player did, so there it costs less.
+        var loss: Double { [0.07, 0.1, 0.13, 0.17][level.index] * toll * (camera ? 0.7 : 1) }
+        var gain: Double { [0.035, 0.025, 0.018, 0.014][level.index] }
     }
 
     let rules: Rules
@@ -53,8 +58,9 @@ final class Round {
     private(set) var steps = 0  // everything the feet did, for the statistics
     private(set) var charge = 0.0  // how full the fever meter is
     private(set) var feverUntil = -Double.infinity
-    private(set) var energy = 0.7
+    private(set) var energy = 1.0
     private(set) var failed = false
+    private(set) var continued = 0
     private(set) var zone: Zone?
     private(set) var zoneCount = 0
     private(set) var bonuses = 0
@@ -108,11 +114,39 @@ final class Round {
         return d <= rules.level.perfect ? .perfect : d <= rules.level.great ? .great : .good
     }
 
+    // MARK: - Energy
+
+    /// A mistake.
+    private func drain(_ share: Double = 1) {
+        guard !failed else { return }
+        energy -= share * rules.loss
+        if energy > 1e-9 { return }
+        energy = 0
+        failed = true
+        report(.failed)
+    }
+    private func fill(_ amount: Double) { energy = min(1, energy + amount) }
+    /// Another chance, right where the song stopped.
+    func revive() {
+        guard failed else { return }
+        (failed, energy, combo) = (false, 1, 0)
+        continued += 1
+        rest()
+    }
+    /// The song stops for a while. Nobody has to hold a tile until it goes on.
+    func rest() {
+        for i in first..<tiles.count where tiles[i].active {
+            tiles[i].active = false
+            tiles[i].done = true
+        }
+    }
+
     // MARK: - Touch
 
     /// Returns whether the press belongs to a tile.
     @discardableResult
     func press(_ foot: Foot, at time: Double) -> Bool {
+        if failed { return false }
         steps += 1
         if let zone, time >= zone.from, time <= zone.to {
             if zone.kind == .shuffle { shuffleStep() } else if time > zone.from + 0.15 { move() }
@@ -137,9 +171,9 @@ final class Round {
         if strict {
             combo = 0
             strays += 1
-            energy = max(0, energy - 0.02)
         }
         if strict || wrong { report(.stray(foot, wrong: wrong)) }
+        if strict { drain(0.3) }
     }
 
     // MARK: - Camera
@@ -147,7 +181,7 @@ final class Round {
     /// Takes what both feet do in one picture. `heard` turns the time of a
     /// picture, in ms, into the spot in the song the player heard then.
     func track(_ feet: [Motion.Foot], heard: (Double) -> Double, timing: Timing) {
-        for (i, foot) in feet.enumerated() {
+        for (i, foot) in feet.enumerated() where !failed {
             let side = Foot(rawValue: i)!
             if foot.started && foot.fresh { steps += 1 }
             if let zone {
@@ -216,6 +250,7 @@ final class Round {
         tiles[i].active = false
         tiles[i].done = true
         report(.letGo(foot))
+        drain(0.5)
     }
     private func land(_ i: Int) {
         finish(i, judge(tiles[i].offset ?? window))
@@ -229,13 +264,14 @@ final class Round {
 
     /// Call this for every frame. `down` says which sides are touched.
     func update(_ time: Double, down: [Bool] = [false, false], grace: Double = 0) {
+        if failed { return }
         let wasFever = isFever
         now = time
         if wasFever && !isFever { report(.fever(false)) }
         updateZones(time, grace)
         for i in first..<tiles.count {
             let n = tiles[i].note
-            if n.time > time + window { break }
+            if failed || n.time > time + window { break }
             if tiles[i].done { continue }
             if tiles[i].active {
                 if rules.camera {
@@ -250,6 +286,7 @@ final class Round {
                         tiles[i].done = true
                         combo = 0
                         report(.letGo(n.foot))
+                        drain()
                     }
                 } else {
                     tiles[i].released = time
@@ -278,20 +315,13 @@ final class Round {
         if j == .miss {
             combo = 0
             charge = max(0, charge - 0.08)
-            energy -= [0.03, 0.05, 0.06, 0.07][rules.level.index]
             report(.miss(n.foot))
-            if energy <= 0 {
-                energy = 0
-                if rules.canFail && !failed {
-                    failed = true
-                    report(.failed)
-                }
-            }
+            drain()
             return
         }
         combo += 1
         longest = max(longest, combo)
-        energy = min(1, energy + 0.02 * j.worth)
+        fill(rules.gain * j.worth)
         add([100, 75, 50][j.rawValue])
         if !isFever {
             charge += 0.032 * j.worth
@@ -324,7 +354,7 @@ final class Round {
             if !broken {
                 bonuses += 1
                 add(250)
-                energy = min(1, energy + 0.1)
+                fill(0.1)
                 report(.froze)
             }
         case .shuffle:
@@ -332,15 +362,17 @@ final class Round {
             if done {
                 bonuses += 1
                 add(250)
-                energy = min(1, energy + 0.1)
+                fill(0.1)
             }
             report(.shuffled(done))
+            if !done { drain(0.5) }
         }
     }
     private func move() {
         guard !broken else { return }
         broken = true
         report(.moved)
+        drain()
     }
     private func shuffleStep() {
         zoneCount += 1

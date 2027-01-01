@@ -267,7 +267,7 @@ final class Painter {
             let w = 1 / Float(to.width), h = 1 / Float(to.height)
             plane(to, blur, [from], [[x * w, y * h, w, h]])
         }
-        plane(output, final, [color, soft[1], soft[3]], [[Float(show.grid.scale), show.veil, show.dim, 0], four(place.night)])
+        plane(output, final, [color, soft[1], soft[3]], [[Float(show.grid.scale), show.veil, show.dim, show.rage], four(place.night), four(show.hole)])
 
         present?(work)
         let keep = held

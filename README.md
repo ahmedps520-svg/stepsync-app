@@ -7,10 +7,11 @@ A rhythm game for your feet. Hold the iPhone above them, step to real music, and
 ## In the game
 
 - **The street:** a pixel street in 3D, red tiles for the left foot, cyan ones for the right, and a giant over the houses who shows the next step and catches fire when the song peaks. Eight places, eight giants.
-- **Tour:** those eight places with six stages each. Later stages run faster or want exact timing, and each place ends with a finale where misses cost energy.
+- **Tour:** those eight places with six stages each. Later stages run faster or want exact timing, and each place ends with a finale where mistakes cost more energy.
 - **Songs:** 48 by real musicians, all on the phone, so nothing has to load. One to four flames say how demanding the steps are.
 - **My music:** any audio file, or the sound of a video from Photos. The phone finds the beat, makes the steps and rates them.
 - **Tiles:** steps, long holds while the other foot goes on, two with the same foot, both feet at once, and stretches where you freeze or shuffle.
+- **Energy:** mistakes empty the bar with the heart, faster on harder levels, and good steps fill it. When it runs low, the street turns red and the giant gets furious. At zero the song is lost. Within five seconds it can go on right there, for a small purchase or once a day for free with Pro.
 - **Feet or fingers:** the street runs into the live camera picture, so you see your own feet on it, or you tap the two halves of the screen.
 - **Around it:** levels, daily missions, a daily song, a streak and 13 pairs of shoes.
 
