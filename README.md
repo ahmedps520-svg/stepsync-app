@@ -6,11 +6,12 @@ A rhythm game for your feet. Hold the iPhone above them, step to real music, and
 
 ## In the game
 
-- **Tour:** eight floors with six stages each. Later stages run faster or want exact timing, and each floor ends with a finale where misses cost energy.
-- **Songs:** 48 by real musicians, all on the phone, so nothing has to load.
-- **My music:** any audio file, or the sound of a video from Photos. The phone finds the beat and makes the steps.
+- **The street:** a pixel street in 3D, red tiles for the left foot, cyan ones for the right, and a giant over the houses who shows the next step and catches fire when the song peaks. Eight places, eight giants.
+- **Tour:** those eight places with six stages each. Later stages run faster or want exact timing, and each place ends with a finale where misses cost energy.
+- **Songs:** 48 by real musicians, all on the phone, so nothing has to load. One to four flames say how demanding the steps are.
+- **My music:** any audio file, or the sound of a video from Photos. The phone finds the beat, makes the steps and rates them.
 - **Tiles:** steps, long holds while the other foot goes on, two with the same foot, both feet at once, and stretches where you freeze or shuffle.
-- **Feet or fingers:** the camera picture fills the screen as a one-ink print, or you tap the two halves of the screen.
+- **Feet or fingers:** the street runs into the live camera picture, so you see your own feet on it, or you tap the two halves of the screen.
 - **Around it:** levels, daily missions, a daily song, a streak and 13 pairs of shoes.
 
 ## Where things are
@@ -19,9 +20,10 @@ A rhythm game for your feet. Hold the iPhone above them, step to real music, and
 | ------------------ | ---------------------------------------------------------------------------------------------- |
 | `StepSync/Core`    | Finding the beat, making the tiles, scoring, noticing steps. Runs on Linux too                 |
 | `StepSync/Engine`  | Music and sounds, camera, vibration                                                            |
-| `StepSync/Render`  | The printed scene: `Show` says what to draw, `Printer` and `Shaders.metal` draw it              |
+| `StepSync/Render`  | The street: `Show` says what happens, `Street` builds it, `Painter` and `Shaders.metal` draw it |
 | `StepSync/App`     | `Director` runs the app, `Game` one round, `Profile` what is remembered, `Store` the purchases |
 | `StepSync/Screens` | Everything with words, in SwiftUI                                                              |
+| `StepSync/Art`     | The pixel art, made by `tools/art` of the website                                              |
 | `StepSync/Music`   | The songs, their beats and `songs.json` with credits and licences                              |
 | `Tools`            | Checks and the scripts behind the songs                                                        |
 

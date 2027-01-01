@@ -1,12 +1,13 @@
 # Step Sync app handoff
 
-On January 1, 2027 the user tried the first app on TestFlight, the website in a wrapper, and asked for a rebuild from scratch: “utterly unacceptable”, “it’s still like a website”, “the songs don’t even load”, “the songs are honestly terrible”, “there’s no custom songs”, “there’s not a lot going on”. This repository now holds a native program that shares no code with that one. The [website](https://projects.mamar.site/stepsync/) was rewritten as well and lives in [mamar/dev/stepsync](https://github.com/ahmedps520-svg/mamar/tree/claude/stoic-noether-sotqk5/dev/stepsync). Nothing is copied from there to here.
+On January 1, 2027 the user tried the first app on TestFlight, the website in a wrapper, and asked for a rebuild from scratch: “utterly unacceptable”, “it’s still like a website”, “the songs don’t even load”, “the songs are honestly terrible”, “there’s no custom songs”, “there’s not a lot going on”. This repository now holds a native program that shares no code with that one. The [website](https://projects.mamar.site/stepsync/) was rewritten as well and lives in [mamar/dev/stepsync](https://github.com/ahmedps520-svg/mamar/tree/claude/stoic-noether-sotqk5/dev/stepsync). Only the pixel art and the difficulty of the songs come from there.
 
 ## What the user decided
 
 | Topic    | Decision                                                                                                                                                                                                                     |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Look     | Neon and glass: “it looks and feels like ai slop, but the core concept is good”. A loud poster: “too arty and crazy”, “still keep it like a art project”. They said yes to the calm print look                                   |
+| Look     | Like the “tap to the beat” videos on TikTok: a pixel street at night in 3D, chunky red and cyan tiles, a giant that powers up. They sent one as the example. Earlier looks: neon glass “ai slop”, a loud poster “too arty and crazy”, calm print “the look is just terrible” |
+| Songs    | Keep them. Each has a difficulty from 1 to 4                                                                                                                                                                                  |
 | Tiles    | Not “just repetitive left, right”. Long holds while the other foot goes on, the same foot twice, both feet at once, also for the player’s own music. From a video they showed: “Don’t actually copy the design”                 |
 | Input    | No pose model and no rings on the toes. That version noticed nothing on their real iPhone. Movement on the left or right side counts, which they called “not perfect, but it’s acceptable”                                     |
 | Videos   | “dont collect and keep videos”. Nothing is recorded or sent                                                                                                                                                                   |
@@ -20,11 +21,17 @@ On January 1, 2027 the user tried the first app on TestFlight, the website in a 
 
 ## The look
 
-Quiet paper, two inks, dots like in a newspaper. The left foot is always the warm ink and the right foot the cool one. Soles are the theme: they walk down the home screen, they are the covers, the stages of the tour, the shoes, the results and the icon. One font, Familjen Grotesk. No glow, no gradients, no glass, no symbols where a word does.
+A low-resolution street that is enlarged without smoothing, so every dot is square. Left is always red, right always cyan, gold is for what matters most. Two pixel fonts: Press Start 2P for titles, buttons and numbers, Jersey 10 for everything else. Buttons are plates that go down under the finger. The design is our own: no characters, names or pictures from the video the user sent.
 
-- `Render/Worlds.swift` has the eight floors with their colors, `Render/Shoes.swift` the 13 pairs. Their pictures are in `Prints/`: a sole is a stencil, a shoe holds darkness in red and color in green.
-- `Render/Show.swift` decides what is drawn, in points and without Metal. `Shaders.metal` prints it. Inks multiply, so they darken each other where they overlap. Shoes are first cut out with blank paper.
-- The camera picture is turned into dots by comparing each spot with its surroundings (`Core/Gray.swift`), so a shadow across the floor stays paper. The side that moves turns into its own color.
+- `Art/` has one sheet of pictures for each place, the shoes and the covers, and `worlds.json` with the colors of the places. They are made by `tools/art` in the website's folder. The alpha of a sheet says what shines: 255 is paint, 192 is light. So they are loaded without multiplying the colors.
+- `Render/Show.swift` decides what happens and where, in points. `Render/Street.swift` turns that into a list of flat pieces in 3D. Both know nothing about Metal, so they also run on Linux.
+- `Render/Painter.swift` and `Shaders.metal` draw the pieces into a small picture, then the glow, and enlarge both.
+- The giant shows the step that comes next. It jumps for both feet, and burns during Fever and at the peak of a song.
+- With the camera, the road fades into the live picture at the frames, so the player sees their own feet there. The side that moves glows.
+
+## The flames
+
+`Core/Rating.swift` measures the steps of a song: how many there are, how dense the busiest eight seconds get, and how often one foot stays down, both jump or one goes twice. The bundled songs carry their number in `songs.json`. It is the same as on the website, except for four songs whose steps differ too much here. A test keeps every number within one flame of what the steps say. Own songs are rated when they are added.
 
 ## How a step becomes a hit
 
@@ -39,7 +46,7 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 
 | Where                     | What                                                                                                                                                                          |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any computer              | 21 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work. Still feet may not count as a step |
+| Any computer              | 23 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work. Still feet may not count as a step |
 | Simulator, by itself      | Two whole songs at 60 pictures a second, one with the camera and drawn feet                                                                                                   |
 | Simulator, tapped through | The first start, double tap and pinch, the tour, pause, the camera check, a song from Files, a video from Photos, search, shoes, settings, and the next stage after a whole song |
 
@@ -47,8 +54,8 @@ Not tested: **anything on a real iPhone**. That means the real camera, the delay
 
 ## Checklist for a real iPhone
 
-1. Home: music plays and the soles walk on its beat. Double tap anywhere: nothing zooms.
-2. Play with the feet. Lift each foot once: its side turns to color and a sole appears at the toes.
+1. Home: music plays and the giant dances to its beat. The arrows turn to other songs and places. Double tap anywhere: nothing zooms.
+2. Play with the feet. Lift each foot once: its side lights up and a ring appears at the toes.
 3. Play a stage. Are hits called late or early all the time? After a song, Settings shows the measured delay.
 4. My music: add a file and a video.
 5. Does it stay smooth after ten minutes, and does the phone get hot?
@@ -57,4 +64,4 @@ If steps are missed, ask for the floor, the shoes, the light and how far the pho
 
 ## Pictures without a Mac
 
-Every push plays two songs in a simulator and taps through the app like a player would (`Tests/TapTests`). The logs of **Play in the simulator** and **Tap through the app** have the pictures. The workflow **Pictures of the scene** draws only the printed parts and is done in a minute.
+Every push plays two songs in a simulator and taps through the app like a player would (`Tests/TapTests`). The logs of **Play in the simulator** and **Tap through the app** have the pictures. The workflow **Pictures of the scene** draws only the street and is done in a minute.

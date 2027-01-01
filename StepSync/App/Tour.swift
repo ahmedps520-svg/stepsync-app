@@ -20,14 +20,6 @@ struct Stage: Identifiable, Equatable, Hashable {
             case .boss: "Every miss costs energy. Keep some until the end."
             }
         }
-        var symbol: String {
-            switch self {
-            case .none: "music.note"
-            case .fast: "hare.fill"
-            case .sharp: "scope"
-            case .boss: "crown.fill"
-            }
-        }
     }
     var world: World
     var number: Int  // in this world, from 0

@@ -60,18 +60,19 @@ Test on a real iPhone through TestFlight before you send it to review: camera, a
 >
 > Hold your iPhone above your feet, or lean it against something on the floor. The camera turns every lift, stomp, slide and tap into a hit. No mat, no controller, no sensors.
 >
-> • 48 songs by real musicians, all on your iPhone
+> • 48 songs by real musicians, all on your iPhone, rated from one to four flames
 > • Your own music: pick a song or a video, and the game makes the steps
 > • Long holds, double steps, jumps, and stretches where you freeze or shuffle
-> • A tour across eight floors with a finale on each
+> • Eight pixel places, each with a giant who dances along
+> • A tour through all of them with a finale in each
 > • Daily songs, missions and 13 pairs of shoes
 > • Plays with fingers too, and works offline
 >
 > FREE
-> Five songs a day, two floors of the tour and two songs of your own.
+> Five songs a day, two places of the tour and two songs of your own.
 >
 > STEP SYNC PRO
-> As many songs as you like, every floor, every song and any number of your own. Monthly, yearly or once forever.
+> As many songs as you like, every place, every song and any number of your own. Monthly, yearly or once forever.
 >
 > YOUR CAMERA
 > The game finds your steps on your iPhone. It never records, sends or keeps video of you.
@@ -93,7 +94,7 @@ Test on a real iPhone through TestFlight before you send it to review: camera, a
 
 ## Notes for App Review
 
-> Step Sync is a rhythm game played with the feet. To test without moving: choose “your fingers” above Play, then tap the left and right half of the screen.
+> Step Sync is a rhythm game played with the feet. To test without moving: choose “Fingers” above Play, then tap the left and right half of the screen.
 >
 > Camera mode: hold the phone flat above your feet, move each foot once, and the song starts. Frames are analyzed on the device and discarded.
 >

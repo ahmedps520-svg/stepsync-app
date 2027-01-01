@@ -36,18 +36,17 @@ struct HomeView: View {
     private var top: some View {
         HStack(alignment: .top, spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
-                Logo()
+                Logo(size: small ? 27 : 33)
                 if !store.unlimited {
                     Button { d.sheet = .pro } label: { Text("Pro").font(.text(20)).foregroundStyle(Color(hex: 0x2b0f2e)).padding(.horizontal, 12).frame(height: 30).plate(.gold, top: Color(hex: 0xfff3b0), bottom: Color(hex: 0xe8901c), lift: 3).frame(minWidth: 52, minHeight: 44, alignment: .topLeading) }.buttonStyle(Press())
                 }
             }
             Spacer(minLength: 0)
-            VStack(spacing: small ? 14 : 20) {
+            let tools = small ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 20))
+            tools {
                 Tool(.gear, "Settings") { d.sheet = .settings }
-                if !small {
-                    Tool(.cup, "Level \(profile.level) and missions", badge: "\(profile.level)") { d.sheet = .missions }
-                    Tool(.day, "Daily song, \(profile.save.daily.map { $0.formatted() } ?? "new")", badge: profile.save.daily == nil ? "New" : nil) { if let p = Daily.plan() { d.chosen = p } }
-                }
+                Tool(.cup, "Level \(profile.level) and missions", badge: "\(profile.level)") { d.sheet = .missions }
+                Tool(.day, "Daily song, \(profile.save.daily.map { $0.formatted() } ?? "new")", badge: profile.save.daily == nil ? "New" : nil) { if let p = Daily.plan() { d.chosen = p } }
             }
         }
         .padding(.horizontal, 24).padding(.top, 10)

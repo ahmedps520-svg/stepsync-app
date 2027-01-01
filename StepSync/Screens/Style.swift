@@ -249,8 +249,14 @@ struct Meter: View {
     var color = Color.gold
     var height: CGFloat = 14
     var body: some View {
-        Color.low.overlay { GeometryReader { g in color.overlay(alignment: .top) { Color.white.opacity(0.35).frame(height: max(2, height / 5)) }.frame(width: (g.size.width * min(1, max(0, value)) / 4).rounded() * 4) } }
-            .frame(height: height).framed(.edge, 3).accessibilityHidden(true)
+        let share = CGFloat(min(1, max(0, value)))
+        Color.low.overlay(alignment: .leading) {
+            GeometryReader { g in
+                // It grows by whole dots.
+                color.overlay(alignment: .top) { Color.white.opacity(0.35).frame(height: max(2, height / 5)) }.frame(width: (g.size.width * share / 4).rounded() * 4)
+            }
+        }
+        .frame(height: height).framed(.edge, 3).accessibilityHidden(true)
     }
 }
 struct Rule: View {

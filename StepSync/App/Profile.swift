@@ -72,19 +72,6 @@ struct Mission: Identifiable, Equatable {
         case .worlds: "Play in \(amount) different places"
         }
     }
-    var symbol: String {
-        switch goal {
-        case .perfects: "sparkles"
-        case .songs: "music.note.list"
-        case .combo: "flame.fill"
-        case .fevers: "bolt.fill"
-        case .zones: "snowflake"
-        case .own: "square.and.arrow.down.fill"
-        case .stars: "star.fill"
-        case .holds: "arrow.down.to.line"
-        case .worlds: "globe"
-        }
-    }
     static let all: [Mission] = [
         Mission(goal: .perfects, amount: 120, xp: 150), Mission(goal: .songs, amount: 3, xp: 150), Mission(goal: .combo, amount: 50, xp: 200), Mission(goal: .fevers, amount: 4, xp: 150),
         Mission(goal: .zones, amount: 4, xp: 200), Mission(goal: .own, amount: 1, xp: 150), Mission(goal: .stars, amount: 6, xp: 200), Mission(goal: .holds, amount: 15, xp: 150), Mission(goal: .worlds, amount: 3, xp: 200),
