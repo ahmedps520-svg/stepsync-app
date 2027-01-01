@@ -27,6 +27,17 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: wait), "There is no button “\(name)”", line: line)
         return b
     }
+    /// Simulators on a busy computer lose a tap now and then, also in Apple's own
+    /// screens. Tries again until it had an effect, and says so in the log.
+    private func tap(_ element: XCUIElement, until done: () -> Bool, line: UInt = #line) {
+        for turn in 1...4 {
+            if turn < 4, element.exists { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            let end = Date() + 6
+            while Date() < end { if done() { return } else { usleep(300_000) } }
+            print("LOST TAP \(turn) in line \(line)")
+        }
+        XCTFail("The tap had no effect", line: line)
+    }
     private func text(_ begins: String, _ wait: TimeInterval = 8, line: UInt = #line) {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", begins)).firstMatch.waitForExistence(timeout: wait), "“\(begins)” is not on the screen", line: line)
     }
@@ -141,7 +152,7 @@ final class TapTests: XCTestCase {
             print(app.debugDescription)
             XCTFail("The song is not in the picker")
         }
-        file.tap()
+        tap(file) { !file.exists }
         // The name stands inside of the file.
         text("Picnic Mix", 120)
         sleep(1)
@@ -170,7 +181,7 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 260))
         sleep(4)
         picture("stage-results")
-        next.tap()
+        tap(next) { !next.exists }
         text("Crosswalk, stage 2")
         sleep(1)
         picture("next-stage")

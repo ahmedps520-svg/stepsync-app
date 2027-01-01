@@ -123,6 +123,8 @@ final class Director: NSObject, MTKViewDelegate {
     private func open(_ to: Screen) {
         if to == .home { before = [] }
         withAnimation(.easeOut(duration: 0.22)) { screen = to }
+        // After a song with the feet, the phone may lie or stand further away.
+        UIApplication.shared.isIdleTimerDisabled = to == .play || to == .results
         switch to {
         case .welcome, .home: show.shot = .home
         case .locker: show.shot = .shoes
@@ -221,7 +223,6 @@ final class Director: NSObject, MTKViewDelegate {
         game?.quit()
         game = nil
         printer?.forget()
-        UIApplication.shared.isIdleTimerDisabled = false
     }
     private func ended(_ o: Outcome) {
         Profile.shared.save.playsToday += 1

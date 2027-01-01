@@ -82,6 +82,7 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
                         if let image = self.feet.picture(lift, at: now) { self.look(at: image, now) }
                     }
                     t.resume()
+                    timer?.cancel()
                     timer = t
                     #else
                     if !session.isRunning { session.startRunning() }
