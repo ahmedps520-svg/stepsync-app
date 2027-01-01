@@ -90,23 +90,3 @@ run("home", .desert, .home, at: 20.3)
 run("mine", .stage, .mine, at: 20.3)
 run("results", .sky, .results, at: 20.3, scatter: 16)
 for name in ["first", "circuit", "legend"] { run("shoes-\(name)", .orbit, .shoes, sneaker: name, at: 20) }
-
-// The drawn feet stand still. Nothing may look like a step.
-let model = Sync(contentsOf: URL(fileURLWithPath: arguments[2]).deletingLastPathComponent().appendingPathComponent("Core/sync.json"))
-for (name, gap) in [("even", 0.0), ("uneven", 0.5)] {
-    for start in [100.0, 907.3, 2000.6] {
-        let motion = Motion(sync: model)
-        model?.reset()
-        var gray = Gray(), dice = Dice(name), log: [String] = [], t = 0.0
-        while t < 12 {
-            if let buffer = feet.picture([0, 0], at: start + t) { gray.shrink(buffer) }
-            let r = motion.update(gray: gray.pixels, time: (start + t) * 1000)
-            for (i, f) in r.feet.enumerated() where f.started {
-                if let map = motion.map { print("MAP \(name) \(t) pose \(motion.pose.map { ($0 * 1000).rounded() / 1000 }) " + map.cells.enumerated().filter { $0.1 > 0.05 }.map { "\($0.0 % map.columns),\($0.0 / map.columns):\(Int($0.1 * 100))" }.joined(separator: " ")) }
-                log.append(String(format: "%.2f:%d%@ %.2f/%.2f", t, i, f.fresh ? "" : "(same)", f.level, f.need)) }
-            if name == "even", start == 100, t < 0.01 || abs(t - 1) < 0.01 { print("GRAY \(t) " + Data(gray.pixels.map { UInt8(max(0, min(255, $0))) }).base64EncodedString() + " END") }
-            t += 1.0 / 30 + gap * dice.roll() * dice.roll() * dice.roll() * 0.2
-        }
-        print("STILL \(name) from \(start): \(log.joined(separator: " | "))")
-    }
-}

@@ -73,6 +73,7 @@ final class Game {
     private(set) var checked = [false, false]
     /// How many steps of each foot the camera saw in the check.
     private(set) var seen = [0, 0]
+    @ObservationIgnored private var starting = [false, false]
     private(set) var dark = false
     private(set) var shaky = false
     private(set) var outcome: Outcome?
@@ -148,6 +149,7 @@ final class Game {
         }
         checked = [false, false]
         seen = [0, 0]
+        starting = [false, false]
         checkedAt = nil
         phase = .check
         show.shot = .check
@@ -259,7 +261,7 @@ final class Game {
                 f.focus = Float(last.focus)
                 for (i, foot) in last.result.feet.enumerated() {
                     // The side that moves turns into its own color.
-                    let goal = foot.moving ? Float(min(1, 0.6 + foot.level / 14)) : 0
+                    let goal = foot.moving ? Float(min(1, 0.6 + foot.level / 14, 1.3 * foot.level)) : 0
                     f.glow[i] += (goal - f.glow[i]) * (goal > f.glow[i] ? 0.5 : 0.14)
                 }
             }
@@ -270,7 +272,13 @@ final class Game {
             if phase == .playing, let round {
                 round.track(r.result.feet, heard: { [player] in player.heard(at: $0 / 1000) }, timing: timing)
             } else if phase == .check {
-                for (i, foot) in r.result.feet.enumerated() where foot.started && foot.fresh {
+                for (i, foot) in r.result.feet.enumerated() {
+                    if foot.started { starting[i] = foot.fresh }
+                    if !foot.moving { starting[i] = false }
+                    // Fainter than any real step is only a flicker of the picture.
+                    // While playing it costs nothing, but here it would be puzzling.
+                    guard starting[i], foot.level > 0.45 else { continue }
+                    starting[i] = false
                     seen[i] += 1
                     show.step(Foot(rawValue: i)!, at: SIMD2<Float>(r.toes[i]))
                     guard foot.level > 2 * r.result.feet[1 - i].level, !checked[i] else { continue }
