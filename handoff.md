@@ -37,7 +37,11 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 
 ## Tested
 
-TESTED
+| Where                     | What                                                                                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Any computer              | 19 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work |
+| Simulator, by itself      | Two whole songs at 60 pictures a second, one with the camera and drawn feet                                                                                                   |
+| Simulator, tapped through | The first start, double tap and pinch, the tour, pause, the camera check, a song from Files, a video from Photos, search, shoes, settings, and the next stage after a whole song |
 
 Not tested: **anything on a real iPhone**. That means the real camera, the delay of the real speaker, vibration, purchases, and adding a song or a video.
 

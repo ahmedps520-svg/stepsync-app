@@ -151,7 +151,8 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             device.activeFormat = best
             let fps = CMTimeScale(min(60, rate(best)))
             device.activeVideoMinFrameDuration = CMTime(value: 1, timescale: fps)
-            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: fps)
+            // In a dim room fewer pictures with twice the light are better.
+            device.activeVideoMaxFrameDuration = CMTime(value: 1, timescale: min(30, fps))
         }
         if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
         if device.isSmoothAutoFocusSupported { device.isSmoothAutoFocusEnabled = true }
