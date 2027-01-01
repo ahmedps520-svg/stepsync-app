@@ -9,7 +9,7 @@ struct Skin: Equatable {
 /// Everything that moves in the picture: the road, the shoes, tiles and sparks.
 /// It knows nothing about Metal, `Renderer` draws what it prepares.
 final class Show {
-    enum Shot { case home, play, locker, results }
+    enum Shot { case home, play, locker, results, icon }
 
     /// What the game tells it about a moment.
     struct Now {
@@ -210,6 +210,10 @@ final class Show {
             wantFov = 0.72
             wantEye = [0, 1.55, 4.9]
             wantTarget = [0, 0.05, 0]
+        case .icon:
+            wantFov = 0.60
+            wantEye = [0.25, 0.85, 3.35]
+            wantTarget = [0, 0.66, -2]
         case .results:
             wantFov = 1.0
             wantEye = [3.2 * sin(t * 0.15), 3.4, 7.5]
@@ -409,6 +413,12 @@ final class Show {
                 turn = a
                 scale = 1.62
                 pitch = 0
+            case .icon:
+                if foot == .left { continue }
+                place = [0.02, 0.36, 0.1]
+                turn = 1.02
+                pitch = -0.20
+                scale = 1.62
             case .results:
                 let k = abs(sin(Float(now.beat) * .pi))
                 place = [side * 0.6, 0.02, 1.2]
@@ -420,6 +430,10 @@ final class Show {
             shoes.append(ShoePlace(place: SIMD4(place, turn), pose: SIMD4(side, pitch, scale, glow)))
             // Light under the shoe, its shadow in this world.
             sparks.append(Spark(.glow, [place.x, 0.04, place.z], size: 0.95 + 0.4 * height, color(foot) * 0.16))
+        }
+        if shot == .icon {
+            boxes.append(Instance([0, 0.10, 0.05], [0.80, 0.07, 0.62], world.look.left, glow: 1.0, corner: 0.1, turn: 0.35, material: .light))
+            sparks.append(Spark(.ring, [0, 0.06, 0.05], size: 1.5, world.look.accent * 1.4, progress: 0.8))
         }
         if shot == .locker {
             sparks.append(Spark(.ring, [0, 0.03, 0], size: 1.75, world.look.accent * 1.2, progress: 0.9))

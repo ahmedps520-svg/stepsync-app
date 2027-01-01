@@ -27,6 +27,10 @@ let size = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, wi
 size.usage = [.renderTarget, .shaderRead]
 size.storageMode = .shared
 let output = device.makeTexture(descriptor: size)!
+let square = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 1024, height: 1024, mipmapped: false)
+square.usage = size.usage
+square.storageMode = .shared
+let tile = device.makeTexture(descriptor: square)!
 
 // A few tiles of every kind.
 func sample(_ now: Double) -> [Note] {
@@ -36,6 +40,7 @@ func sample(_ now: Double) -> [Note] {
     ]
 }
 func run(_ name: String, _ world: World, _ shot: Show.Shot, skin: Skin = Skins.all[0].skin, at start: Double = 31.2, zones: [Zone] = [], fever: Bool = false, fast: Bool = false) {
+    let output = shot == .icon ? tile : output
     let show = Show(world: world, skin: skin, shot: shot)
     let end = start + 0.5
     let round = Round(chart: Chart(notes: zones.isEmpty ? sample(end) : [], zones: zones.map { Zone(kind: $0.kind, from: end + $0.from, to: end + $0.to) }, length: 90), rules: .init(level: .normal, camera: false))
@@ -59,7 +64,7 @@ func run(_ name: String, _ world: World, _ shot: Show.Shot, skin: Skin = Skins.a
         now.tiles = round.tiles[...]
         now.zones = round.chart.zones
         now.fever = fever
-        show.advance(1.0 / 60, now, aspect: 590 / 1278)
+        show.advance(1.0 / 60, now, aspect: Float(output.width) / Float(output.height))
         time += 1.0 / 60
     }
     for _ in 0..<(fast ? 1 : 12) { renderer.draw(show, into: output, wait: true) }
@@ -69,6 +74,7 @@ func run(_ name: String, _ world: World, _ shot: Show.Shot, skin: Skin = Skins.a
 for (i, world) in World.allCases.enumerated() { run("world-\(world.index)-\(world.rawValue)", world, .play, at: 31.2 + 7 * Double(i), fever: i == 7) }
 run("freeze", .ice, .play, at: 12, zones: [Zone(kind: .freeze, from: 0.3, to: 1.4)])
 run("shuffle", .city, .play, at: 14, zones: [Zone(kind: .shuffle, from: -0.2, to: 1.4)])
+for (i, n) in [0, 5, 7].enumerated() { run("icon-\(i)", .sunset, .icon, skin: Skins.all[n].skin, at: 20.02) }
 run("home", .sunset, .home, at: 20.3)
 run("results", .stage, .results, at: 20.3)
 for (i, s) in Skins.all.enumerated() { run("shoe-\(i)", .orbit, .locker, skin: s.skin, at: 20 + Double(i) * 1.3, fast: true) }
