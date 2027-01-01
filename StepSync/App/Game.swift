@@ -34,6 +34,16 @@ struct Outcome: Equatable {
     var seconds: Double
     /// Seconds the steps were late on average, early ones are negative.
     var late: Double
+
+    /// The share of the steps that were hit at all.
+    private var share: Double { Double(counts[0] + counts[1] + counts[2]) / Double(max(1, counts.reduce(0, +))) }
+    var isGood: Bool { passed && share > 0.8 }
+    /// The letter on the results.
+    var rank: String {
+        if !passed { return "D" }
+        let clean = Double(counts[0]) / Double(max(1, counts[0] + counts[1] + counts[2]))
+        return share > 0.97 && clean > 0.55 ? "S" : share > 0.92 ? "A" : share > 0.8 ? "B" : share > 0.6 ? "C" : "D"
+    }
 }
 
 /// One game, from the camera check to the last tile.
@@ -65,6 +75,8 @@ final class Game {
     private(set) var isFever = false
     private(set) var energy = 0.7
     private(set) var progress = 0.0
+    /// How loud the song is from start to end, as bars of 1 to 8.
+    private(set) var wave: [Int] = []
     private(set) var verdict: Verdict?
     private(set) var banner: Banner?
     private(set) var count: Int?
@@ -127,6 +139,7 @@ final class Game {
             let round = Round(chart: chart, rules: .init(level: plan.level, camera: usesFeet, canFail: plan.canFail, windows: plan.windows))
             round.report = { [weak self] in self?.react($0) }
             self.round = round
+            wave = Self.wave(of: music)
             // The moments where the song opens up.
             drops = zip(music.parts, music.parts.dropFirst()).compactMap { before, part in
                 part.mood == .peak && before.mood != .peak ? music.beats[min(music.beats.count - 1, max(0, music.first + 4 * part.bar))] : nil
@@ -138,6 +151,15 @@ final class Game {
             show.begin()
             if usesFeet, robot == nil { try await openCamera() } else { countdown(from: 0) }
         } catch { if !closed { problem = error.localizedDescription } }
+    }
+    private static func wave(of music: Analysis) -> [Int] {
+        var loud = [Float](repeating: 0, count: 44)
+        for i in 0..<44 * 12 {
+            let (bass, treble) = music.level(at: music.duration * Double(i) / Double(44 * 12))
+            loud[i / 12] += bass + treble
+        }
+        let top = max(0.01, loud.max() ?? 1)
+        return loud.map { max(1, Int((8 * pow($0 / top, 1.6)).rounded())) }
     }
     func openCamera() async throws {
         let s = Profile.shared.save.settings

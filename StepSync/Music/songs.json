@@ -14,7 +14,8 @@
   "credit": "“The Other Side” by Nihilore, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Nihilore/Broken_Parts/Nihilore_-_Broken_Parts_-_05_The_Other_Side/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 3
  },
  {
   "id": "drive-fast",
@@ -31,7 +32,8 @@
   "credit": "“Drive Fast” by Three Chain Links, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Three_Chain_Links/The_Happiest_Days_Of_Our_Lives/Three_Chain_Links_-_02_-_Drive_Fast/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "place-on-fire",
@@ -48,7 +50,8 @@
   "credit": "“Place on Fire” by Creo, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Creo/single/Place_On_Fire/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "brain-dance",
@@ -65,7 +68,8 @@
   "credit": "“Brain Dance” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "dance-harder",
@@ -82,7 +86,8 @@
   "credit": "“Dance Harder” by Three Chain Links, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Three_Chain_Links/The_Happiest_Days_Of_Our_Lives/Three_Chain_Links_-_07_-_Dance_Harder/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 4
  },
  {
   "id": "high-technologic-beat-explosion",
@@ -99,7 +104,8 @@
   "credit": "“High Technologic Beat Explosion” by Loyalty Freak Music, public domain (CC0 1.0), shortened",
   "link": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROBOT_DANCE_/Loyalty_Freak_Music_-_ROBOT_DANCE__-_02_High_Technologic_Beat_Explosion/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "horizon-ending",
@@ -116,7 +122,8 @@
   "credit": "“Horizon Ending” by Soft and Furious, public domain (CC0 1.0)",
   "link": "https://freemusicarchive.org/music/Soft_and_Furious/You_know_where_to_find_me/Soft_and_Furious_-_You_know_where_to_find_me_-_09_Horizon_Ending/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 4
  },
  {
   "id": "got-a-feeling",
@@ -133,7 +140,8 @@
   "credit": "“Got a Feeling” by Zane Little, public domain (CC0 1.0), shortened",
   "link": "https://freemusicarchive.org/music/zane-little/-2/got-a-feeling/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 1
  },
  {
   "id": "newer-wave",
@@ -150,7 +158,8 @@
   "credit": "“Newer Wave” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "dimension",
@@ -167,7 +176,8 @@
   "credit": "“Dimension” by Creo, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Creo/Dimension/Dimension/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 3
  },
  {
   "id": "voxel-revolution",
@@ -184,7 +194,8 @@
   "credit": "“Voxel Revolution” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 4
  },
  {
   "id": "happiest-days",
@@ -201,7 +212,8 @@
   "credit": "“Happiest Days” by Three Chain Links, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Three_Chain_Links/The_Happiest_Days_Of_Our_Lives/Three_Chain_Links_-_01_-_Happiest_Days/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "enthusiast",
@@ -218,7 +230,8 @@
   "credit": "“Enthusiast” by Tours, licensed under CC BY 3.0",
   "link": "https://freemusicarchive.org/music/Tours/Enthusiast/Tours_-_Enthusiast/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 1
  },
  {
   "id": "something-elated",
@@ -235,7 +248,8 @@
   "credit": "“Something Elated” by Broke For Free, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Broke_For_Free/Something_EP/Broke_For_Free_-_Something_EP_-_05_Something_Elated/",
   "licence": "https://creativecommons.org/licenses/by/3.0/us/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "night-owl",
@@ -252,7 +266,8 @@
   "credit": "“Night Owl” by Broke For Free, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_01_Night_Owl/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "blippy-trance",
@@ -269,7 +284,8 @@
   "credit": "“Blippy Trance” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "bush-week",
@@ -286,7 +302,8 @@
   "credit": "“Bush Week” by Nihilore, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Nihilore/Broken_Parts/Nihilore_-_Broken_Parts_-_06_Bush_Week/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "day-bird",
@@ -303,7 +320,8 @@
   "credit": "“Day Bird” by Broke For Free, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Broke_For_Free/Directionless_EP/Broke_For_Free_-_Directionless_EP_-_03_Day_Bird/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "go-to-the-picnic",
@@ -320,7 +338,8 @@
   "credit": "“Go to the Picnic” by Loyalty Freak Music, public domain (CC0 1.0), shortened",
   "link": "https://freemusicarchive.org/music/Loyalty_Freak_Music/POSITIVE_ATTITUDE_/Loyalty_Freak_Music_-_POSITIVE_ATTITUDE__-_01_Go_to_the_Picnic/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 2
  },
  {
   "id": "b-3",
@@ -337,7 +356,8 @@
   "credit": "“B-3” by BoxCat Games, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/BoxCat_Games/Nameless_the_Hackers_RPG_Soundtrack/BoxCat_Games_-_Nameless-_the_Hackers_RPG_Soundtrack_-_04_B-3/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "inspiration",
@@ -354,7 +374,8 @@
   "credit": "“Inspiration” by BoxCat Games, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/BoxCat_Games/Nameless_the_Hackers_RPG_Soundtrack/BoxCat_Games_-_Nameless-_the_Hackers_RPG_Soundtrack_-_07_Inspiration/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "beach-wedding-dance",
@@ -371,7 +392,8 @@
   "credit": "“Beach Wedding Dance” by Rolemusic, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Rolemusic/The_Pirate_And_The_Dancer/07_rolemusic_-_beach_wedding_dance/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "cloud-dancer",
@@ -388,7 +410,8 @@
   "credit": "“Cloud Dancer” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  },
  {
   "id": "tricks",
@@ -405,7 +428,8 @@
   "credit": "“Tricks” by BoxCat Games, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/BoxCat_Games/Nameless_the_Hackers_RPG_Soundtrack/BoxCat_Games_-_Nameless-_the_Hackers_RPG_Soundtrack_-_24_Tricks/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "the-pirate-and-the-dancer",
@@ -422,7 +446,8 @@
   "credit": "“The Pirate And The Dancer” by Rolemusic, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Rolemusic/The_Pirate_And_The_Dancer/04_rolemusic_-_the_pirate_and_the_dancer/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 4
  },
  {
   "id": "jalandhar",
@@ -439,7 +464,8 @@
   "credit": "“Jalandhar” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  },
  {
   "id": "cut-and-dry",
@@ -456,7 +482,8 @@
   "credit": "“Cut and Dry” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "desert-of-lost-souls",
@@ -473,7 +500,8 @@
   "credit": "“Desert of Lost Souls” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "lagoa-v2",
@@ -490,7 +518,8 @@
   "credit": "“Lagoa v2” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "mountain-emperor",
@@ -507,7 +536,8 @@
   "credit": "“Mountain Emperor” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "chibi-ninja",
@@ -524,7 +554,8 @@
   "credit": "“Chibi Ninja” by Eric Skiff, licensed under CC BY 3.0",
   "link": "https://freemusicarchive.org/music/Eric_Skiff/Resistor_Anthems/eric_skiff_-_03_-_chibi_ninja/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 1
  },
  {
   "id": "a-night-of-dizzy-spells",
@@ -541,7 +572,8 @@
   "credit": "“A Night Of Dizzy Spells” by Eric Skiff, licensed under CC BY 3.0",
   "link": "https://freemusicarchive.org/music/Eric_Skiff/Resistor_Anthems/eric_skiff_-_01_-_a_night_of_dizzy_spells/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "we-re-the-resistors",
@@ -558,7 +590,8 @@
   "credit": "“We're the Resistors” by Eric Skiff, licensed under CC BY 3.0",
   "link": "https://freemusicarchive.org/music/Eric_Skiff/Resistor_Anthems/eric_skiff_-_07_-_were_the_resistors/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "battle-of-pogs",
@@ -575,7 +608,8 @@
   "credit": "“Battle of Pogs” by Komiku, public domain (CC0 1.0)",
   "link": "https://freemusicarchive.org/music/Komiku/Captain_Glouglous_Incredible_Week_Soundtrack/pog/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  },
  {
   "id": "stage-1",
@@ -592,7 +626,8 @@
   "credit": "“Stage 1” by sawsquarenoise, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/sawsquarenoise/dojokratos/stage-1/",
   "licence": "https://creativecommons.org/licenses/by/4.0",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  },
  {
   "id": "mega-hyper-ultrastorm",
@@ -609,7 +644,8 @@
   "credit": "“Mega Hyper Ultrastorm” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "rock-thing",
@@ -626,7 +662,8 @@
   "credit": "“Rock Thing” by Creo, licensed under CC BY 4.0, shortened",
   "link": "https://freemusicarchive.org/music/Creo/single/Rock_Thing/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 3
  },
  {
   "id": "metalmania",
@@ -643,7 +680,8 @@
   "credit": "“Metalmania” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  },
  {
   "id": "digital-mk-2",
@@ -660,7 +698,8 @@
   "credit": "“Digital Mk. 2” by Tri-Tachyon, licensed under CC BY 4.0",
   "link": "https://freemusicarchive.org/music/Tri-Tachyon/The_Spellbreaker_EP/Digital_Mk_2/",
   "licence": "https://creativecommons.org/licenses/by/4.0",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "the-spellbreaker",
@@ -677,7 +716,8 @@
   "credit": "“The Spellbreaker” by Tri-Tachyon, licensed under CC BY 4.0",
   "link": "https://freemusicarchive.org/music/Tri-Tachyon/The_Spellbreaker_EP/The_Spellbreaker/",
   "licence": "https://creativecommons.org/licenses/by/4.0",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "furious-freak",
@@ -694,7 +734,8 @@
   "credit": "“Furious Freak” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 3
  },
  {
   "id": "boss-theme",
@@ -711,7 +752,8 @@
   "credit": "“Boss Theme” by sawsquarenoise, licensed under CC BY 4.0",
   "link": "https://freemusicarchive.org/music/sawsquarenoise/dojokratos/boss-theme/",
   "licence": "https://creativecommons.org/licenses/by/4.0",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "caught-in-the-beat",
@@ -728,7 +770,8 @@
   "credit": "“Caught In The Beat” by Broke For Free, licensed under CC BY 3.0, shortened",
   "link": "https://freemusicarchive.org/music/Broke_For_Free/Slam_Funk/Broke_For_Free_-_Slam_Funk_-_04_Caught_In_The_Beat/",
   "licence": "https://creativecommons.org/licenses/by/3.0/",
-  "isFree": true
+  "isFree": true,
+  "rating": 1
  },
  {
   "id": "can-t-stop-my-feet",
@@ -745,7 +788,8 @@
   "credit": "“Can't Stop My Feet !” by Loyalty Freak Music, public domain (CC0 1.0), shortened",
   "link": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROLLER_DISCO_DANCE_DANCE/Loyalty_Freak_Music_-_ROLLER_DISCO_DANCE_DANCE_-_04_Cant_Stop_My_Feet_/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 4
  },
  {
   "id": "disco-con-tutti",
@@ -762,7 +806,8 @@
   "credit": "“Disco con Tutti” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "sweat-time",
@@ -779,7 +824,8 @@
   "credit": "“Sweat Time !” by Loyalty Freak Music, public domain (CC0 1.0)",
   "link": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROLLER_DISCO_DANCE_DANCE/Loyalty_Freak_Music_-_ROLLER_DISCO_DANCE_DANCE_-_07_Sweat_Time_/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "raving-energy-faster",
@@ -796,7 +842,8 @@
   "credit": "“Raving Energy (faster)” by Kevin MacLeod (incompetech.com), licensed under CC BY 4.0, shortened",
   "link": "https://incompetech.com/music/royalty-free/",
   "licence": "https://creativecommons.org/licenses/by/4.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 2
  },
  {
   "id": "i-m-on-fire",
@@ -813,6 +860,7 @@
   "credit": "“I'M ON FIRE” by Loyalty Freak Music, public domain (CC0 1.0), shortened",
   "link": "https://freemusicarchive.org/music/Loyalty_Freak_Music/ROLLER_DISCO_DANCE_DANCE/Loyalty_Freak_Music_-_ROLLER_DISCO_DANCE_DANCE_-_03_IM_ON_FIRE/",
   "licence": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "isFree": false
+  "isFree": false,
+  "rating": 1
  }
 ]

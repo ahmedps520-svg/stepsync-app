@@ -7,7 +7,7 @@ struct StepSyncApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .preferredColorScheme(.light)
+                .preferredColorScheme(.dark)
                 .persistentSystemOverlays(.hidden)
                 .statusBarHidden()
                 .onChange(of: scene) { _, now in Director.shared.active(now == .active) }

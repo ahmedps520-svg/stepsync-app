@@ -158,11 +158,10 @@ struct Choice<T: Hashable>: View {
 /// The top of every screen but the first.
 struct Header<Side: View>: View {
     var title: String
-    var back: () -> Void = { Director.shared.back() }
     @ViewBuilder var side: Side
     var body: some View {
         HStack(spacing: 18) {
-            Tool(.back, "Back", action: back)
+            Tool(.back, "Back") { Director.shared.back() }
             Text(title).font(.big(17)).lineLimit(1).minimumScaleFactor(0.6).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             side
@@ -171,7 +170,7 @@ struct Header<Side: View>: View {
     }
 }
 extension Header where Side == EmptyView {
-    init(title: String, back: @escaping () -> Void = { Director.shared.back() }) { self.init(title: title, back: back) { EmptyView() } }
+    init(title: String) { self.init(title: title) { EmptyView() } }
 }
 
 // MARK: - Small things

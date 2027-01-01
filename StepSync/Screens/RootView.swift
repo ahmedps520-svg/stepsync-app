@@ -20,12 +20,12 @@ struct RootView: View {
             }
             .transition(.opacity)
             if let plan = d.chosen {
-                Color.ink.opacity(0.3).ignoresSafeArea().onTapGesture { d.chosen = nil }.accessibilityLabel("Close").accessibilityAddTraits(.isButton).transition(.opacity).zIndex(1)
+                Color.night.opacity(0.55).ignoresSafeArea().onTapGesture { d.chosen = nil }.accessibilityLabel("Close").accessibilityAddTraits(.isButton).transition(.opacity).zIndex(1)
                 // For VoiceOver only the card is there until it is closed.
                 SongCard(plan: plan).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityAction(.escape) { d.chosen = nil }.frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom)).zIndex(2)
             }
         }
-        .font(.plain(17)).foregroundStyle(Color.ink).tint(.ink)
+        .font(.text(20)).foregroundStyle(.white).tint(.gold)
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { d.show.inset = [Float($0.top), Float($0.bottom)] }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .animation(.easeOut(duration: 0.24), value: d.chosen == nil)
@@ -38,8 +38,8 @@ struct RootView: View {
                 case .missions: MissionsView()
                 }
             }
-            .font(.plain(17)).foregroundStyle(Color.ink).tint(.ink).dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .presentationBackground(d.world.look.sheet).presentationCornerRadius(12).preferredColorScheme(.light)
+            .font(.text(20)).foregroundStyle(.white).tint(.gold).dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .presentationBackground(Color(hex: 0x150b30)).presentationCornerRadius(0).preferredColorScheme(.dark)
         }
     }
 }

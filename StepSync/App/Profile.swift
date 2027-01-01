@@ -69,7 +69,7 @@ struct Mission: Identifiable, Equatable {
         case .own: "Play a song of your own"
         case .stars: "Earn \(amount) stars"
         case .holds: "Hold \(amount) long tiles to the end"
-        case .worlds: "Play on \(amount) different floors"
+        case .worlds: "Play in \(amount) different places"
         }
     }
     var symbol: String {

@@ -3,6 +3,9 @@ import CoreVideo
 import Foundation
 import ImageIO
 import Metal
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// The newest camera picture, and how much light it needs.
 struct Picture {
@@ -172,6 +175,23 @@ final class Painter {
         let half = Size(width: (s.width + 1) / 2, height: (s.height + 1) / 2), small = Size(width: (s.width + 6) / 7, height: (s.height + 6) / 7)
         soft = [half, half, small, small].map { target($0.width, $0.height) }
     }
+
+    #if canImport(UIKit)
+    /// The street as it looks now.
+    func picture(of show: Show) -> UIImage? {
+        let width = show.grid.width * show.grid.scale, height = show.grid.height * show.grid.scale
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        d.storageMode = .shared
+        guard let t = device.makeTexture(descriptor: d) else { return nil }
+        draw(show, nil, into: t, wait: true)
+        var bytes = [UInt8](repeating: 0, count: 4 * width * height)
+        t.getBytes(&bytes, bytesPerRow: 4 * width, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        guard let data = CGDataProvider(data: Data(bytes) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let info = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue)
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4 * width, space: space, bitmapInfo: info, provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent).map { UIImage(cgImage: $0) }
+    }
+    #endif
 
     func draw(_ show: Show, _ picture: Picture?, into output: MTLTexture, wait: Bool = false, present: ((MTLCommandBuffer) -> Void)? = nil) {
         guard let kit = kits[show.shownWorld] else { return }

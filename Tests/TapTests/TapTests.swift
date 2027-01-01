@@ -7,7 +7,6 @@ final class TapTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        if ProcessInfo.processInfo.environment["PICKER"] == "old" { app.launchArguments = ["-oldpicker"] }
         app.launch()
     }
 
@@ -58,7 +57,7 @@ final class TapTests: XCTestCase {
         }
         _ = button("Play", 12)
         // What the first test chose is remembered.
-        let other = input == "With my feet" ? "your fingers" : "your feet"
+        let other = input == "With my feet" ? "Fingers" : "Feet"
         if app.buttons[other].exists { app.buttons[other].tap() }
     }
     private func score() -> Int {
@@ -77,7 +76,7 @@ final class TapTests: XCTestCase {
         let stage = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stage 1, '")).firstMatch
         XCTAssertTrue(stage.waitForExistence(timeout: 8))
         stage.tap()
-        text("Crosswalk, stage 1")
+        text("Neon Street, stage 1")
         sleep(1)
         picture("stage")
         button("Play").tap()
@@ -188,7 +187,7 @@ final class TapTests: XCTestCase {
         sleep(4)
         picture("stage-results")
         tap(next) { !next.exists }
-        text("Crosswalk, stage 2")
+        text("Neon Street, stage 2")
         sleep(1)
         picture("next-stage")
         button("Play").tap()
@@ -203,7 +202,21 @@ final class TapTests: XCTestCase {
 
     func test5EverythingElse() {
         enter()
+        // The arrows turn to other songs, and every song says how demanding it is.
+        let card = app.buttons.matching(NSPredicate(format: "label CONTAINS 'BPM' AND label CONTAINS 'Difficulty'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 8))
+        let before = card.label
+        button("Next song").tap()
+        sleep(1)
+        XCTAssertNotEqual(card.label, before)
+        button("Previous song").tap()
+        sleep(1)
+        XCTAssertEqual(card.label, before)
         button("Songs").tap()
+        button("Difficulty 4 of 4").tap()
+        sleep(1)
+        picture("difficulty")
+        button("All difficulties").tap()
         let field = app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.tap()

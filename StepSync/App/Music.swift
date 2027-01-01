@@ -170,21 +170,6 @@ enum Importer {
         [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: hz, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false]
     }
 
-    /// A copy of a file from the Files app. One in iCloud comes down first.
-    static func fetch(_ url: URL) async throws -> URL {
-        try await Task.detached(priority: .userInitiated) {
-            let copy = URL.temporaryDirectory.appending(path: UUID().uuidString + "." + url.pathExtension)
-            var failure: NSError?
-            var problem: Error?
-            NSFileCoordinator().coordinate(readingItemAt: url, error: &failure) { safe in
-                do { try FileManager.default.copyItem(at: safe, to: copy) } catch { problem = error }
-            }
-            if let failure { throw failure }
-            if let problem { throw problem }
-            return copy
-        }.value
-    }
-
     /// Saves the sound as stereo AAC at 44.1 kHz, which the player needs.
     static func convert(_ source: URL, to target: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> Info {
         let asset = AVURLAsset(url: source)

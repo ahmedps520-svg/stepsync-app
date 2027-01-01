@@ -7,102 +7,154 @@ struct PlayView: View {
     var body: some View {
         GeometryReader { g in
             let inset = g.safeAreaInsets, full = CGSize(width: g.size.width, height: g.size.height + inset.top + inset.bottom)
-            let place = Show.Layout(width: Float(full.width), height: Float(full.height), inset: [Float(inset.top), Float(inset.bottom)])
             ZStack(alignment: .topLeading) {
                 if !feet { TouchPad(game: game).ignoresSafeArea() }
                 if [.playing, .over, .paused, .counting].contains(game.phase) { Hud(game: game).allowsHitTesting(game.phase == .playing) }
-                if game.phase == .playing || game.phase == .over {
-                    ForEach(Foot.allCases, id: \.self) { foot in
-                        if let v = game.verdict, v.foot == foot {
-                            VerdictView(v: v, paper: game.plan.song.world.look.sheet).id(v.id).allowsHitTesting(false)
-                                .offset(x: CGFloat(place.lanes[foot.rawValue] - place.half), y: CGFloat(place.top) - inset.top - 36)
-                        }
-                    }
-                }
                 Group {
-                    if let b = game.banner, game.phase == .playing { Sign(title: b.title, text: b.text, large: true).transition(.opacity) }
-                    if game.phase == .counting, game.plan.first { Sign(title: feet ? "Step when a tile lands in its frame" : "Tap when a tile lands in its frame", text: feet ? "Keep your foot down on long tiles." : "Left half for the left foot, right half for the right. Keep your finger down on long tiles.") }
-                    if game.phase == .over { Sign(title: game.failed ? "Out of energy" : "That’s the song", large: true) }
+                    if game.phase == .playing || game.phase == .over { words(full, inset) }
+                    sign.frame(width: full.width).offset(y: full.height * 0.27 - inset.top)
+                    if let n = game.count { counting(n).frame(width: full.width).offset(y: full.height * 0.3 - inset.top) }
                 }
-                .frame(width: full.width).offset(y: full.height * 0.2).allowsHitTesting(false)
-                if let n = game.count {
-                    Text("\(n)").font(.strong(150)).tracking(-7).frame(width: full.width).offset(y: full.height * 0.33 - inset.top).allowsHitTesting(false).accessibilityLabel("\(n)")
-                }
+                .allowsHitTesting(false)
                 if game.phase == .check { CheckView(game: game).transition(.opacity) }
                 if game.phase == .paused { PauseView(game: game).transition(.opacity) }
                 if let problem = game.problem { Trouble(game: game, text: problem) }
             }
             .animation(.easeOut(duration: 0.18), value: game.phase)
-            .animation(.easeOut(duration: 0.14), value: game.banner?.id)
+            .animation(.easeOut(duration: 0.12), value: game.banner?.id)
+            .animation(.easeOut(duration: 0.12), value: game.count)
+        }
+    }
+    @ViewBuilder private func words(_ full: CGSize, _ inset: EdgeInsets) -> some View {
+        let place = Show.Layout(width: Float(full.width), height: Float(full.height), inset: [Float(inset.top), Float(inset.bottom)])
+        ForEach(Foot.allCases, id: \.self) { foot in
+            if let v = game.verdict, v.foot == foot {
+                VerdictView(v: v).id(v.id).frame(width: CGFloat(2 * place.half))
+                    .offset(x: CGFloat(place.lanes[foot.rawValue] - place.half), y: CGFloat(place.top) - inset.top - 30)
+            }
+        }
+        if game.combo > 1 { Streak(count: game.combo, times: game.multiplier).frame(width: full.width).offset(y: full.height * 0.88 - inset.top - 30) }
+    }
+    @ViewBuilder private var sign: some View {
+        if let b = game.banner, game.phase == .playing { Sign(title: b.title, text: b.text, color: color(b.kind)).transition(.scale(scale: 1.3).combined(with: .opacity)) }
+        if game.phase == .over { Sign(title: game.failed ? "No energy" : "Done!", color: game.failed ? .bad : .gold) }
+    }
+    private func color(_ kind: Game.Banner.Kind) -> Color {
+        switch kind {
+        case .fever, .good: .gold
+        case .freeze: .foot(.right)
+        case .bad: .bad
+        case .shuffle, .drop: .white
+        }
+    }
+    private func counting(_ n: Int) -> some View {
+        VStack(spacing: 30) {
+            Text("\(n)").font(.big(104)).foregroundStyle(Color.gold).shadow(color: Color(hex: 0xb85a10), radius: 0, y: 8).outlined(.edge, 5, drop: 5).id(n).transition(.scale(scale: 1.4).combined(with: .opacity)).accessibilityLabel("\(n)")
+            if game.plan.first { Tip(text: feet ? "Step when a tile lands in its frame. Keep your foot down on long tiles." : "Tap when a tile lands in its frame. Left half for the left foot, right half for the right. Stay on long tiles.") }
         }
     }
 
     /// The word for a step stands at the frame of its foot.
     struct VerdictView: View {
         var v: Game.Verdict
-        var paper: Color
         @State private var here = false
         @State private var gone = false
+        private var color: Color { v.judgement == .perfect ? .gold : v.judgement == nil || v.judgement == .miss ? .bad : .white }
         var body: some View {
-            HStack(spacing: 5) {
-                Text(v.title).font(.strong(23)).tracking(-0.5)
-                if let h = v.hint { Text(h).font(.plain(17)) }
+            VStack(spacing: 4) {
+                Text(v.title).font(.big(14)).foregroundStyle(color)
+                if let h = v.hint { Text(h).font(.text(18)) }
             }
-            .fixedSize().padding(.horizontal, 6).padding(.top, 2).padding(.bottom, 3).background(paper, in: .rect(cornerRadius: 4))
-            .offset(y: here ? 0 : 7).opacity(gone ? 0 : 1)
+            .lineLimit(1).fixedSize().outlined(.edge, 2, drop: 2).frame(height: 20, alignment: .bottom)
+            .scaleEffect(here ? 1 : 1.5).offset(y: here ? 0 : 6).opacity(gone ? 0 : 1)
             .onAppear {
-                withAnimation(.easeOut(duration: 0.1)) { here = true }
+                withAnimation(.easeOut(duration: 0.09)) { here = true }
                 withAnimation(.easeIn(duration: 0.16).delay(0.5)) { gone = true }
             }
         }
     }
-    /// White words on a block of ink.
+    struct Streak: View {
+        var count: Int
+        var times: Int
+        var body: some View {
+            VStack(spacing: 7) {
+                Text("\(count)").font(.big(28)).foregroundStyle(count >= 50 ? Color(hex: 0xff9430) : count >= 20 ? .gold : .white).contentTransition(.identity)
+                Text(times > 1 ? "in a row, ×\(times)" : "in a row").font(.text(20))
+            }
+            .outlined(.edge, 2, drop: 2).accessibilityElement(children: .combine)
+        }
+    }
+    /// Big letters over the street.
     struct Sign: View {
         var title: String
         var text: String?
-        var large = false
+        var color = Color.white
         var body: some View {
-            VStack(spacing: 1) {
-                Text(title).font(.strong(large ? 34 : 20)).tracking(large ? -1 : -0.3).contentTransition(.numericText())
-                if let text { Text(text).font(.plain(17)) }
+            VStack(spacing: 14) {
+                Text(title).font(.big(34)).foregroundStyle(color).outlined(.edge, 4, drop: 5)
+                if let text { Text(text).font(.text(24)).outlined(.edge, 2, drop: 2) }
             }
-            .multilineTextAlignment(.center).foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 12).background(Color.ink, in: .rect(cornerRadius: 6)).padding(.horizontal, 30)
+            .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 24)
         }
+    }
+    struct Tip: View {
+        var text: String
+        var body: some View { Text(text).font(.text(22)).foregroundStyle(Color(hex: 0x2b0f2e)).multilineTextAlignment(.center).padding(16).background(.white).framed().padding(.horizontal, 36) }
     }
 }
 
-/// Points, steps in a row, Fever and how much of the song is left.
+/// The card of the song with its waves, the points, Fever and energy.
 struct Hud: View {
     let game: Game
+    @State private var spin = false
     var body: some View {
-        VStack(spacing: 9) {
-            Meter(value: game.progress, height: 5)
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(game.score.formatted()).font(.strong(32)).tracking(-1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    Text(game.combo < 2 ? " " : "\(game.combo) in a row\(game.multiplier > 1 ? ", ×\(game.multiplier)" : "")").font(.plain(16)).monospacedDigit()
+        let song = game.plan.song
+        VStack(spacing: 18) {
+            HStack(spacing: 16) {
+                HStack(spacing: 12) {
+                    Cover(song: song, size: 42).clipShape(.circle).overlay { Circle().fill(Color.edge).frame(width: 8) }.padding(4).background(Color.edge, in: .circle)
+                        .rotationEffect(.degrees(spin ? 360 : 0)).animation(.linear(duration: 3.2).repeatForever(autoreverses: false), value: spin).onAppear { spin = true }
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(song.title).font(.text(21)).lineLimit(1)
+                        Text(song.artist).font(.text(16)).foregroundStyle(Color.soft).lineLimit(1)
+                        Wave(bars: game.wave, share: game.progress).frame(height: 12).padding(.top, 4)
+                    }
+                    Text(game.score.formatted()).font(.big(15)).foregroundStyle(Color.gold).lineLimit(1).minimumScaleFactor(0.5).frame(minWidth: 62, alignment: .trailing)
                 }
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 3) {
-                    gauge("Fever", game.charge, game.isFever ? game.plan.song.world.look.words(.left) : .ink)
-                    if game.plan.canFail { gauge("Energy", game.energy, game.energy < 0.3 ? game.plan.song.world.look.words(.left) : .ink) }
-                }
-                .padding(.top, 9)
-                Button { game.pause() } label: {
-                    HStack(spacing: 6) { ForEach(0..<2, id: \.self) { _ in Rectangle().frame(width: 6.5, height: 24) } }.frame(width: 44, height: 44, alignment: .topTrailing).padding(.top, 6)
-                }
-                .buttonStyle(Press()).accessibilityLabel("Pause")
+                .padding(.horizontal, 12).padding(.top, 11).padding(.bottom, 8).plate()
+                Tool(.pause, "Pause") { game.pause() }
             }
+            HStack(spacing: 22) {
+                gauge("Fever", game.charge, game.isFever ? Color(hex: 0xff9430) : .gold)
+                if game.plan.canFail { gauge("Energy", game.energy, game.energy < 0.3 ? .foot(.left) : Color(hex: 0x54d97a)) }
+            }
+            .frame(maxWidth: game.plan.canFail ? .infinity : 190, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 24).padding(.top, 4)
+        .padding(.horizontal, 20).padding(.top, 6)
     }
     private func gauge(_ title: String, _ value: Double, _ color: Color) -> some View {
-        HStack(spacing: 7) {
-            Text(title).font(.plain(14))
-            Meter(value: value, color: color, height: 9).frame(width: 62)
+        HStack(spacing: 11) {
+            Text(title).font(.text(18)).outlined(.edge, 1.5)
+            Meter(value: value, color: color, height: 10)
         }
         .accessibilityElement().accessibilityLabel(title).accessibilityValue("\(Int(value * 100)) percent")
+    }
+}
+/// How loud the song is, and how much of it is over.
+struct Wave: View {
+    var bars: [Int]
+    var share: Double
+    var body: some View {
+        Canvas { c, size in
+            guard !bars.isEmpty else { return }
+            let step = size.width / CGFloat(bars.count), at = Int(share * Double(bars.count))
+            for (i, n) in bars.enumerated() {
+                let h = size.height * CGFloat(n) / 8
+                c.fill(Path(CGRect(x: step * CGFloat(i), y: size.height - h, width: step * 0.66, height: h)), with: .color(i <= at ? .gold : Color(hex: 0x6b55a8)))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -113,83 +165,90 @@ struct CheckView: View {
     @State private var d = Director.shared
     private let p = Profile.shared
     var body: some View {
-        let s = p.save.settings, look = game.plan.song.world.look, both = game.checked == [true, true]
+        let s = p.save.settings, both = game.checked == [true, true]
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 18) {
-                Word("Back") { d.quit() }
+            HStack(spacing: 16) {
+                Tool(.back, "Back") { d.quit() }
                 Spacer(minLength: 0)
                 if s.side == .rear, game.camera.hasLight {
-                    Word("Light", strong: light, line: light) {
+                    Tool(.light, "Light", on: light) {
                         light.toggle()
                         game.camera.setLight(light)
                     }
                 }
                 if s.side == .rear {
-                    Word(s.wide ? "Closer" : "See more") {
+                    Chip(s.wide ? "Closer" : "See more", wide: false) {
                         p.save.settings.wide.toggle()
                         light = false
                         game.reopen()
                     }
                 }
-                Word(s.side == .rear ? "Front camera" : "Rear camera") {
+                Tool(.flip, s.side == .rear ? "Front camera" : "Rear camera") {
                     p.save.settings.side = s.side == .rear ? .front : .rear
                     light = false
                     game.reopen()
                 }
             }
-            .frame(height: 48).padding(.top, 8)
+            .padding(.top, 4)
             // The line between the feet can be dragged.
             Color.clear.contentShape(.rect).padding(.horizontal, -24)
                 .gesture(DragGesture(minimumDistance: 3, coordinateSpace: .global).onChanged { if let x = d.show.divider(at: Float($0.location.x)) { game.camera.setDivider(Double(x)) } })
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(both ? "Both feet are there" : game.checked[0] ? "Now your right foot" : game.checked[1] ? "Now your left foot" : "One foot on each side").title(29)
-                Text(advice(s, both)).lineLimit(3).frame(minHeight: 46, alignment: .topLeading).padding(.top, 5)
-                HStack(spacing: 20) {
-                    Text("Left \(game.seen[0])").foregroundStyle(look.words(.left))
-                    Text("Right \(game.seen[1])").foregroundStyle(look.words(.right))
+                Text(both ? "Both feet are there" : game.checked[0] ? "Now your right foot" : game.checked[1] ? "Now your left foot" : "One foot on each side").font(.text(30)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(advice(s, both)).foregroundStyle(Color.soft).lineLimit(3).minimumScaleFactor(0.8).frame(minHeight: 66, alignment: .topLeading).padding(.top, 3)
+                HStack(spacing: 14) {
+                    count(.left)
+                    count(.right)
                     Spacer(minLength: 0)
-                    Word(["Low sensitivity", "Normal sensitivity", "High sensitivity"][[.low, .normal, .high].firstIndex(of: s.sensitivity) ?? 1], line: true) {
+                    Word(["Low sensitivity", "Normal sensitivity", "High sensitivity"][[.low, .normal, .high].firstIndex(of: s.sensitivity) ?? 1]) {
                         p.save.settings.sensitivity = s.sensitivity == .low ? .normal : s.sensitivity == .normal ? .high : .low
                         game.reopen()
                     }
                 }
-                .font(.strong(17)).monospacedDigit().padding(.top, 4).padding(.bottom, 8)
-                MainButton("Start", filled: both) { game.begin() }
+                .padding(.top, 4).padding(.bottom, 14)
+                MainButton("Start", both ? .gold : .violet) { game.begin() }
             }
             .padding(.top, 14).begins(.check)
         }
-        .padding(.horizontal, 24).padding(.bottom, 14)
+        .padding(.horizontal, 24).padding(.bottom, 12)
+    }
+    private func count(_ foot: Foot) -> some View {
+        HStack(spacing: 7) {
+            Color.foot(foot).frame(width: 14, height: 14)
+            Text("\(foot == .left ? "Left" : "Right") \(game.seen[foot.rawValue])").font(.text(22))
+        }
     }
     private func advice(_ s: Save.Settings, _ both: Bool) -> String {
         if game.dark { return "It is too dark to see your feet. Turn on a light." }
         if game.shaky { return "Hold the phone a little steadier." }
         if both { return "Here comes the song." }
-        if game.checked.contains(true) { return "Lift it, stomp, slide it or tap your toes. If the wrong side turns to color, drag the line between your feet." }
+        if game.checked.contains(true) { return "Lift it, stomp, slide it or tap your toes. If the wrong side lights up, drag the line between your feet." }
         return s.side == .rear ? "Hold the phone above your feet, screen up. Then move one of them." : "Lean the phone against something on the floor and step back until you see both feet. Then move one of them."
     }
 }
 
-/// A page of plain paper over the game.
+/// A dark page over the game.
 struct Page<Content: View>: View {
-    var paper: Color
-    var strength = 1.0
+    var title: String
+    var strength = 0.8
     @ViewBuilder var content: Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }.padding(.horizontal, 24).frame(maxWidth: .infinity, maxHeight: .infinity).background { paper.opacity(strength).ignoresSafeArea() }
+        VStack(spacing: 18) {
+            Text(title).font(.big(30)).foregroundStyle(Color.gold).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.5).outlined(.edge, 4, drop: 4)
+            content
+        }
+        .padding(.horizontal, 28).frame(maxWidth: .infinity, maxHeight: .infinity).sheeted(strength)
     }
 }
 struct PauseView: View {
     let game: Game
     var body: some View {
-        Page(paper: game.plan.song.world.look.sheet, strength: 0.93) {
-            Text("Paused").title(48).frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(game.plan.song.title), \(Int((game.progress * 100).rounded()))% done").padding(.bottom, 14)
+        Page(title: "Paused") {
+            Text("\(game.plan.song.title), \(Int((game.progress * 100).rounded()))% done").font(.text(22)).foregroundStyle(Color.soft).multilineTextAlignment(.center).padding(.bottom, 14)
             MainButton("Keep going") { game.resume() }
-            HStack(spacing: 12) {
-                MainButton("Start over", filled: false) { Director.shared.again() }
-                MainButton("Leave", filled: false) { Director.shared.quit() }
-            }
+            MainButton("Start over", .violet) { Director.shared.again() }
+            MainButton("Leave", .violet) { Director.shared.quit() }
         }
     }
 }
@@ -197,18 +256,17 @@ struct Trouble: View {
     let game: Game
     var text: String
     var body: some View {
-        Page(paper: game.plan.song.world.look.sheet) {
-            Text(game.plan.input == .feet ? "No camera" : "This song won’t play").title(42).frame(maxWidth: .infinity, alignment: .leading)
-            Text(text).padding(.bottom, 14)
+        Page(title: game.plan.input == .feet ? "No camera" : "No song", strength: 0.95) {
+            Text(text).font(.text(22)).multilineTextAlignment(.center).padding(.bottom, 14)
             if game.plan.input == .feet {
-                MainButton("Play with my fingers") {
+                MainButton("Use my fingers") {
                     var p = game.plan
                     p.input = .fingers
                     Director.shared.swap(p)
                 }
-                MainButton("Open Settings", filled: false) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
+                MainButton("Open Settings", .violet) { if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } }
             }
-            Word("Back", strong: true, line: true) { Director.shared.quit() }
+            MainButton("Back", .violet) { Director.shared.quit() }
         }
     }
 }

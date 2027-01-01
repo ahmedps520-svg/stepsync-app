@@ -21,6 +21,8 @@ final class Director: NSObject, MTKViewDelegate {
     /// The song whose card is open.
     var chosen: Plan?
     private(set) var game: Game?
+    /// The song the player turned to on the home screen.
+    private(set) var turned: String?
     private(set) var outcome: Outcome?
     private(set) var gain: Profile.Gain?
     /// What plays behind the menus.
@@ -132,10 +134,10 @@ final class Director: NSObject, MTKViewDelegate {
         case .play: break
         case .results:
             show.shot = .results
-            show.triumph = (outcome?.accuracy ?? 0) > 0.8 && outcome?.passed == true
+            show.triumph = outcome?.isGood == true
         case .tour, .songs: show.shot = .plain
         }
-        if to == .home, let song = ahead { listen(song) }
+        if to == .home, let song = front { listen(song) }
         if to != .play, to != .results, tune == nil || !Player.shared.isPlaying { playTune() }
     }
     func welcomeDone() {
@@ -146,8 +148,18 @@ final class Director: NSObject, MTKViewDelegate {
 
     // MARK: - Music behind the menus
 
-    /// The song of the stage the player is at.
-    private var ahead: Song? { Tour.next(Profile.shared.save).flatMap { Library.shared.song($0.song) } }
+    /// The song on the home screen: the stage that is next, or the one the player
+    /// turned to.
+    var front: Song? { turned.flatMap(Library.shared.song) ?? Tour.next(Profile.shared.save).flatMap { Library.shared.song($0.song) } ?? Library.shared.bundled.first }
+    /// Turns to another song on the home screen.
+    func turn(_ by: Int) {
+        let songs = Library.shared.bundled + Library.shared.own
+        guard let song = front, let i = songs.firstIndex(of: song) else { return }
+        let next = songs[(i + by + songs.count) % songs.count]
+        turned = Tour.next(Profile.shared.save)?.song == next.id ? nil : next.id
+        Player.shared.effect(.tap, volume: 0.5)
+        listen(next)
+    }
 
     /// Plays a song from its best part, while the giant dances to it.
     func listen(_ song: Song) {
@@ -173,7 +185,7 @@ final class Director: NSObject, MTKViewDelegate {
     func playTune() {
         guard game == nil, screen != .welcome || tune == nil else { return }
         let songs = Library.shared.bundled
-        guard let song = tune ?? ([.home, .welcome, .tour].contains(screen) ? ahead : nil) ?? songs.randomElement() else { return }
+        guard let song = tune ?? ([.home, .welcome, .tour].contains(screen) ? front : nil) ?? songs.randomElement() else { return }
         tune = nil
         listen(song)
     }
@@ -221,6 +233,8 @@ final class Director: NSObject, MTKViewDelegate {
         leave()
         open(before.popLast() ?? .home)
     }
+    /// The street as it looks now, to share it.
+    func snapshot() -> UIImage? { painter?.picture(of: show) }
     private func leave() {
         game?.quit()
         game = nil
@@ -229,6 +243,7 @@ final class Director: NSObject, MTKViewDelegate {
     private func ended(_ o: Outcome) {
         Profile.shared.save.playsToday += 1
         gain = Profile.shared.finish(o)
+        if o.plan.stage != nil { turned = nil }
         outcome = o
         leave()
         open(.results)
