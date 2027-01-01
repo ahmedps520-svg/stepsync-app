@@ -23,9 +23,14 @@ final class TapTests: XCTestCase {
         add(a)
     }
     private func button(_ name: String, _ wait: TimeInterval = 8, line: UInt = #line) -> XCUIElement {
-        let b = app.buttons[name].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: wait), "There is no button “\(name)”", line: line)
-        return b
+        let all = app.buttons.matching(identifier: name), first = all.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: wait), "There is no button “\(name)”", line: line)
+        // The page behind a card may have a button with the same name.
+        return all.count > 1 ? all.allElementsBoundByIndex.last { $0.isHittable } ?? first : first
+    }
+    private func closeCard() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        sleep(1)
     }
     /// Simulators on a busy computer lose a tap now and then, also in Apple's own
     /// screens. Tries again until it had an effect, and says so in the log.
@@ -209,7 +214,7 @@ final class TapTests: XCTestCase {
         text("Quick feet")
         sleep(1)
         picture("song")
-        button("Close").tap()
+        closeCard()
         button("Back").tap()
 
         button("Shoes").tap()
@@ -234,7 +239,7 @@ final class TapTests: XCTestCase {
         text("Today’s daily song")
         sleep(1)
         picture("daily")
-        button("Close").tap()
+        closeCard()
         _ = button("Play")
     }
 }

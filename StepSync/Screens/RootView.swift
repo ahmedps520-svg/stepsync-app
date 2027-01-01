@@ -19,10 +19,10 @@ struct RootView: View {
                 }
             }
             .transition(.opacity)
-            .accessibilityHidden(d.chosen != nil)
             if let plan = d.chosen {
                 Color.ink.opacity(0.3).ignoresSafeArea().onTapGesture { d.chosen = nil }.accessibilityLabel("Close").accessibilityAddTraits(.isButton).transition(.opacity).zIndex(1)
-                SongCard(plan: plan).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom)).zIndex(2)
+                // For VoiceOver only the card is there until it is closed.
+                SongCard(plan: plan).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal).accessibilityAction(.escape) { d.chosen = nil }.frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom)).zIndex(2)
             }
         }
         .font(.plain(17)).foregroundStyle(Color.ink).tint(.ink)

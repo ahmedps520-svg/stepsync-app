@@ -25,6 +25,8 @@ for name in home welcome tour songs card stage mine locker settings pro missions
   picture $name
   grep "ROBOT" "shots/$name.log" | tail -1
 done
+# In the check one foot steps once, and that has to count.
+open_screen check 16; picture check-step
 open_screen first 2; picture count
 # Two whole songs, with a picture now and then.
 song() {  # name, pictures
