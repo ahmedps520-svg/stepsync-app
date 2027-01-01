@@ -357,16 +357,31 @@ vertex Solid shoeVertex(uint id [[vertex_id]], uint n [[instance_id]], const dev
     return out;
 }
 fragment float4 shoeFragment(Solid in [[stage_in]], constant Frame &f [[buffer(0)]]) {
-    float3 n = normalize(in.normal), e = normalize(f.eye.xyz - in.world);
+    float3 n = normalize(in.normal), e = normalize(f.eye.xyz - in.world), at = in.local;
+    if (dot(n, e) < 0) { n = -n; }
     int part = clamp(int(in.color.x + 0.5), 0, 5);
     float4 skin = f.skin[part];
+    float weave = 1;
+    if (part == 1) {
+        float t = 0.5 - at.z, soft = max(0.0015, 0.7 * (fwidth(t) + fwidth(at.y)));
+        weave = 0.93 + 0.07 * sin(at.z * 260) * sin(at.y * 260 + at.x * 260);
+        // Three stripes lean forward on both sides.
+        float s = t + (at.y - 0.085) * 0.62, lane = (s - 0.455) / 0.075, k = floor(lane + 0.5);
+        float stripe = smoothstep(0.019 + soft, 0.019 - soft, abs(lane - k) * 0.075) * step(0.0, k) * step(k, 2.0) * smoothstep(0.045 - soft, 0.045 + soft, abs(at.x));
+        skin = mix(skin, f.skin[3], stripe);
+        // Toe cap and heel.
+        float cap = smoothstep(-soft, soft, t - 0.835 - 0.9 * at.x * at.x * 3) + smoothstep(soft, -soft, t - 0.055 - 0.10 * (at.y - 0.085));
+        skin = mix(skin, f.skin[2], min(1.0, cap));
+        float hole = pow((t - 0.232) / 0.150, 2) + pow(at.x / 0.072, 2);
+        if (at.y > 0.16) { skin = mix(f.skin[5], skin, smoothstep(0.72, 0.9, hole)); }
+    }
     float3 base = skin.rgb;
-    float weave = part == 1 ? 0.92 + 0.08 * sin(in.local.z * 260) * sin(in.local.y * 260 + in.local.x * 260) : 1.0;
     float3 l = normalize(float3(-0.35, 0.9, 0.45));
     float wrap = clamp(dot(n, l) * 0.6 + 0.4, 0.0, 1.0);
     float3 c = base * weave * (0.10 + 0.72 * wrap * wrap);
     c += base * (f.middle.rgb * 0.3 + (n.x < 0 ? f.left.rgb : f.right.rgb) * 0.22 * abs(n.x));
     c += pow(max(0.0, dot(n, normalize(l + e))), part == 0 ? 22.0 : 44.0) * 0.28;
+    c *= 0.55 + 0.45 * smoothstep(0.0, 0.16, at.y);
     c += (f.accent.rgb * 0.6 + 0.15) * pow(1 - max(0.0, dot(n, e)), 3.5) * 0.7;
     c += base * skin.w * (0.8 + 0.8 * f.sound.z);
     c += base * in.color.w * 0.25;

@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild -version | head -1
+          xcodebuild -version
           xcodebuild -project StepSync.xcodeproj -scheme StepSync \
             -configuration Debug -destination "generic/platform=iOS Simulator" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build 2>&1 \

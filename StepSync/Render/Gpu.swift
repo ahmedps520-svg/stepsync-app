@@ -128,7 +128,8 @@ struct Mesh {
     }
 
     /// A right sneaker, one unit long, with the toes towards -z.
-    /// Parts: 0 sole, 1 upper, 2 toe cap and heel, 3 stripes, 4 laces, 5 inside.
+    /// Parts: 0 sole, 1 upper, 2 collar and tongue, 4 laces. The shader paints
+    /// the stripes, the toe cap and the inside onto the upper.
     static func sneaker() -> Mesh {
         var m = Mesh()
         func lerp(_ keys: [(Float, Float)], _ t: Float) -> Float {
@@ -138,96 +139,96 @@ struct Mesh {
             f = f * f * (3 - 2 * f)
             return a.1 + (b.1 - a.1) * f
         }
-        // Half widths of the sole on the inner and the outer side, heel to toe.
-        let inner: [(Float, Float)] = [(0, 0.03), (0.03, 0.095), (0.12, 0.135), (0.42, 0.115), (0.72, 0.165), (0.88, 0.145), (0.97, 0.07), (1, 0.015)]
-        let outer: [(Float, Float)] = [(0, 0.03), (0.03, 0.095), (0.12, 0.14), (0.42, 0.155), (0.70, 0.205), (0.86, 0.165), (0.96, 0.075), (1, 0.015)]
-        let height: [(Float, Float)] = [(0, 0.20), (0.04, 0.33), (0.10, 0.365), (0.26, 0.315), (0.40, 0.345), (0.62, 0.225), (0.80, 0.165), (0.93, 0.125), (1, 0.05)]
-        let rows = 40, around = 22
+        /// Closes the outline at both ends with a round curve.
+        func round(_ t: Float, heel: Float, toe: Float) -> Float {
+            let a = t < heel ? 1 - t / heel : 0, b = t > 1 - toe ? 1 - (1 - t) / toe : 0, k = max(a, b)
+            return max(0, 1 - k * k).squareRoot()
+        }
+        // Half widths on the inner and the outer side, heel to toe.
+        let inner: [(Float, Float)] = [(0, 0.125), (0.12, 0.135), (0.42, 0.115), (0.72, 0.165), (1, 0.150)]
+        let outer: [(Float, Float)] = [(0, 0.125), (0.12, 0.140), (0.42, 0.155), (0.70, 0.205), (1, 0.150)]
+        let height: [(Float, Float)] = [(0, 0.325), (0.08, 0.365), (0.24, 0.318), (0.40, 0.345), (0.62, 0.235), (0.80, 0.180), (1, 0.135)]
         let base: Float = 0.085
         func z(_ t: Float) -> Float { 0.5 - t }
+        /// More rows where it is round.
+        func row(_ k: Float) -> Float { 0.5 - 0.5 * cos(k * .pi) * (1 - 0.25 * (1 - pow(2 * k - 1, 2))) }
 
-        func grid(_ rows: Int, _ columns: Int, part: (Float, Float) -> Float, _ point: (Float, Float) -> Color3) {
+        func grid(_ rows: Int, _ columns: Int, part: Float, spread: Bool = false, _ point: (Float, Float) -> Color3) {
             let start = UInt16(m.vertices.count)
             for i in 0...rows {
                 for j in 0...columns {
-                    let t = Float(i) / Float(rows), a = Float(j) / Float(columns)
-                    let d: Float = 0.004
-                    let along = point(min(1, t + d), a) - point(max(0, t - d), a)
-                    let across = point(t, min(1, a + d)) - point(t, max(0, a - d))
+                    let k = Float(i) / Float(rows), a = Float(j) / Float(columns), d: Float = 0.004
+                    func at(_ k: Float, _ a: Float) -> Color3 { point(spread ? row(k) : k, a) }
+                    let along = at(min(1, k + d), a) - at(max(0, k - d), a)
+                    let across = at(k, min(1, a + d)) - at(k, max(0, a - d))
                     var n = cross(across, along)
-                    n = length(n) > 1e-9 ? normalize(n) : Color3(0, 1, 0)
-                    _ = m.add(point(t, a), n, part(t, a))
+                    n = length(n) > 1e-9 ? normalize(n) : Color3(0, 0, k < 0.5 ? 1 : -1)
+                    _ = m.add(at(k, a), n, part)
                 }
             }
-            let row = UInt16(columns + 1)
+            let wide = UInt16(columns + 1)
             for i in 0..<UInt16(rows) {
                 for j in 0..<UInt16(columns) {
-                    let a = start + i * row + j
-                    m.quad(a, a + row, a + row + 1, a + 1)
+                    let a = start + i * wide + j
+                    m.quad(a, a + wide, a + wide + 1, a + 1)
                 }
             }
         }
         // Upper: an arch from the inner to the outer edge of the sole.
-        grid(rows, around, part: { t, a in
-            let up = sin(a * .pi)
-            if t > 0.80 && up < 0.86 || t < 0.075 { return 2 }
-            if up < 0.80 {
-                let s = t + up * 0.16
-                if (0.40...0.445).contains(s) || (0.49...0.535).contains(s) || (0.58...0.625).contains(s) { return 3 }
-            }
-            return 1
-        }) { t, a in
-            let side = -cos(a * .pi), up = pow(sin(a * .pi), 0.72)
-            let w = (side < 0 ? lerp(inner, t) : lerp(outer, t)) * 0.93
+        func arch(_ t: Float, _ a: Float) -> Color3 {
+            let side = -cos(a * .pi), up = pow(max(0, sin(a * .pi)), 0.72)
+            let w = (side < 0 ? lerp(inner, t) : lerp(outer, t)) * 0.93 * round(t, heel: 0.11, toe: 0.20)
             // Full at the sole, slimmer at the ankle.
-            let slim = 1 - 0.22 * up * (t < 0.45 ? 1 : 0.35)
-            let width = side * (abs(side) < 1 ? pow(abs(side), -0.18) : 1)
-            return Color3(max(-1, min(1, width)) * w * slim, base + up * (lerp(height, t) - base), z(t))
+            let slim = 1 - 0.24 * up * (t < 0.45 ? 1 : 0.35), width = side * pow(max(0.0001, abs(side)), -0.18)
+            let top = (lerp(height, t) - base) * (0.45 + 0.55 * round(t, heel: 0.03, toe: 0.24))
+            return Color3(max(-1, min(1, width)) * w * slim, base + up * top, z(t) + (t < 0.2 ? 0.018 * (1 - t / 0.2) * (1 - up) : 0))
+        }
+        let long: Float = 0.150, half: Float = 0.072, middle: Float = 0.232
+        grid(64, 40, part: 1, spread: true) { t, a in
+            var p = arch(t, a)
+            // The opening sinks in.
+            let e = pow((t - middle) / long, 2) + pow(p.x / half, 2)
+            if e < 1, a > 0.1, a < 0.9 { p.y -= 0.10 * min(1, (1 - e) * 2.2) }
+            return p
         }
         // Sole with a bulge, and a lip on top of it.
-        let shape: [(Float, Float)] = [(0.90, 0), (1.03, 0.012), (1.08, 0.045), (1.05, 0.085), (0.96, 0.100), (0.84, 0.102)]
+        let shape: [(Float, Float)] = [(0.90, 0), (1.02, 0.010), (1.08, 0.040), (1.07, 0.080), (1.00, 0.100), (0.84, 0.102)]
         for end in [Float(-1), 1] {
-            grid(rows, shape.count - 1, part: { _, _ in 0 }) { t, a in
+            grid(56, 15, part: 0, spread: true) { t, a in
                 let k = a * Float(shape.count - 1), i = min(shape.count - 2, Int(k)), f = k - Float(i)
                 let s = (shape[i].0 + (shape[i + 1].0 - shape[i].0) * f, shape[i].1 + (shape[i + 1].1 - shape[i].1) * f)
-                let w = end < 0 ? lerp(inner, t) : lerp(outer, t)
+                let w = (end < 0 ? lerp(inner, t) : lerp(outer, t)) * round(t, heel: 0.12, toe: 0.20)
                 // Toes and heel curve up a little.
-                let lift = 0.035 * pow(max(0, (t - 0.78) / 0.22), 2) + 0.015 * pow(max(0, (0.08 - t) / 0.08), 2)
-                let long = (t - 0.5) * (1 + 0.035 * s.0) + 0.5
-                return Color3(end * w * s.0, s.1 + lift, z(long))
+                let lift = 0.040 * pow(max(0, (t - 0.74) / 0.26), 2) + 0.015 * pow(max(0, (0.08 - t) / 0.08), 2)
+                return Color3(end * w * s.0, s.1 + lift, z((t - 0.5) * (1 + 0.05 * s.0) + 0.5))
             }
         }
-        // The bottom.
-        grid(rows, 2, part: { _, _ in 0 }) { t, a in
-            let w = a < 0.5 ? -lerp(inner, t) * (1 - 2 * a) : lerp(outer, t) * (2 * a - 1)
-            return Color3(w * 0.9, 0.035 * pow(max(0, (t - 0.78) / 0.22), 2), z(t))
+        grid(40, 2, part: 0, spread: true) { t, a in
+            let w = (a < 0.5 ? -lerp(inner, t) * (1 - 2 * a) : lerp(outer, t) * (2 * a - 1)) * round(t, heel: 0.12, toe: 0.20)
+            return Color3(w * 0.9, 0.040 * pow(max(0, (t - 0.74) / 0.26), 2), z((t - 0.5) * 1.045 + 0.5))
         }
-        // A soft collar around the dark opening.
-        let center = Color3(0.004, 0.338, z(0.235))
-        func collar(_ a: Float) -> Color3 {
-            let c = cos(a), s = sin(a)
-            return center + Color3(0.088 * c, 0.022 * s * -1 + 0.012 * c * c, -0.150 * s)
+        /// The height of the upper at a place.
+        func top(_ t: Float, _ x: Float) -> Float {
+            let w = arch(t, x < 0 ? 0.001 : 0.999).x, r = min(1, abs(x / w)), side = pow(r, 1 / 0.82)
+            return base + pow(max(0, 1 - side * side), 0.36) * (arch(t, 0.5).y - base)
         }
-        grid(36, 10, part: { _, _ in 2 }) { t, a in
-            let angle = t * 2 * .pi, ring = a * 2 * .pi
-            let p = collar(angle), q = normalize(Color3(cos(angle), 0, -sin(angle)))
-            return p + q * 0.026 * cos(ring) + Color3(0, 0.026, 0) * sin(ring)
+        // A soft collar around the opening.
+        grid(48, 12, part: 2) { k, a in
+            let angle = k * 2 * .pi, ring = a * 2 * .pi, c = cos(angle), s = sin(angle)
+            let x = half * c, t = middle + long * s, out = Color3(c, 0, -s)
+            return Color3(x, top(t, x) + 0.004, z(t)) + out * 0.017 * cos(ring) + Color3(0, 0.019, 0) * sin(ring)
         }
-        grid(36, 1, part: { _, _ in 5 }) { t, a in
-            let p = collar(t * 2 * .pi)
-            return center + (p - center) * a + Color3(0, 0.012 - 0.05 * (1 - a), 0)
-        }
-        // Tongue and laces.
-        grid(8, 8, part: { _, _ in 2 }) { t, a in
-            let s = (a - 0.5) * 2, k = 0.37 + 0.26 * t
-            return Color3(s * 0.062, lerp(height, k) + 0.020 * (1 - s * s) + 0.05 * pow(1 - t, 2), z(k))
+        // Tongue and laces lie on the upper.
+        grid(12, 10, part: 2) { k, a in
+            let t = 0.335 + 0.29 * k, p = arch(t, 0.5 + (a - 0.5) * 0.24)
+            return p + Color3(0, 0.010 + 0.045 * pow(1 - k, 3), 0.025 * pow(1 - k, 3))
         }
         for i in 0..<5 {
-            let k = 0.425 + 0.045 * Float(i)
-            grid(10, 8, part: { _, _ in 4 }) { t, a in
-                let s = (t - 0.5) * 2, ring = a * 2 * .pi
-                let y = lerp(height, k) * (1 - 0.13 * s * s) + 0.022 - 0.012 * s * s
-                return Color3(s * 0.088, y + 0.011 * sin(ring), z(k) + 0.011 * cos(ring) + 0.012 * s * (i % 2 == 0 ? 1 : -1))
+            let t = 0.430 + 0.042 * Float(i)
+            grid(16, 8, part: 4) { k, a in
+                let s = (k - 0.5) * 2, ring = a * 2 * .pi, end = max(0, 1 - pow(s, 8))
+                let p = arch(t + 0.012 * s * (i % 2 == 0 ? 1 : -1), 0.5 + 0.19 * s), up = normalize(Color3(p.x * 3, 0.35, 0))
+                return p + up * (0.012 + 0.010 * sin(ring) * end) + Color3(0, 0, 0.011 * cos(ring) * end)
             }
         }
         return m

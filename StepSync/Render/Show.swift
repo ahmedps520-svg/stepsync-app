@@ -108,7 +108,7 @@ final class Show {
         pads[foot.rawValue] = 1.6 * good + 0.4
         shake = max(shake, 0.25 * good * (pair ? 1.6 : 1))
         if judgement == .perfect { flash = max(flash, 0.5) }
-        particles.append(Particle(kind: .ring, at: at + [0, 0.05, 0], speed: .zero, size: 0.9, color: c * 2.2 + 0.3, life: 0.45, age: 0, pull: 0, grows: 2.6 + good))
+        particles.append(Particle(kind: .ring, at: at + [0, 0.05, 0], speed: .zero, size: 0.9, color: c * 1.2 + 0.1, life: 0.42, age: 0, pull: 0, grows: 2.6 + good))
         particles.append(Particle(kind: .glow, at: at + [0, 0.04, 0], speed: .zero, size: 1.9, color: c * (0.25 + 0.45 * good), life: 0.32, age: 0, pull: 0))
         particles.append(Particle(kind: .beam, at: at + [0, 2.2, 0], speed: .zero, size: 0.42, color: c * (0.15 + 0.35 * good), life: 0.28, age: 0, pull: 0, stretch: 5))
         particles.append(Particle(kind: .print, at: at + [0, 0.02, -0.05], speed: .zero, size: 0.95, color: c * 1.6 + 0.25, life: 1.6, age: 0, pull: 0, rides: true, side: foot == .left ? -1 : 1))
@@ -204,7 +204,7 @@ final class Show {
             wantTarget = [0.12 * sway, 0.3, -7.2]
         case .home:
             wantFov = 0.98
-            wantEye = [0.9 * sin(t * 0.21), 0.95 + 0.12 * sin(t * 0.3), 5.3]
+            wantEye = [0.45 * sin(t * 0.21), 1.0 + 0.12 * sin(t * 0.3), 5.9]
             wantTarget = [0, 0.25, -2]
         case .locker:
             wantFov = 0.72
@@ -327,7 +327,7 @@ final class Show {
                     if age > 0.16 { continue }
                     let k = age / 0.16
                     head = 0
-                    glow = 2.6 * (1 - k)
+                    glow = 1.5 * (1 - k)
                     width *= 1 + 0.35 * k
                     deep *= 1 + 0.35 * k
                     height *= 1 - 0.8 * k
@@ -384,7 +384,8 @@ final class Show {
                 feet[i].glow += ((holds ? 1 : 0) - feet[i].glow) * (1 - exp(-12 * dt))
                 // Squash a little on the landing.
                 let squash = feet[i].stomp < 1 ? sin(feet[i].stomp * .pi) * 0.05 : 0
-                place = [side * Self.pad, 0.06 + feet[i].height - squash, 0.10]
+                place = [side * Self.pad, 0.06 + feet[i].height - squash, 0.05]
+                scale = 1.9
                 height = 0
                 pitch = feet[i].pitch
                 turn = -side * 0.10
