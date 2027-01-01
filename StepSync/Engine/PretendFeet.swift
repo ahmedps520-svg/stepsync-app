@@ -49,7 +49,9 @@ final class PretendFeet {
         guard let base = CVPixelBufferGetBaseAddressOfPlane(b, 0),
             let c = CGContext(data: base, width: Self.width, height: Self.height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(b, 0), space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
         else { return nil }
-        c.translateBy(x: 2.5 * sin(time * 1.7), y: 3 * sin(time * 1.1))
+        // The floor is a picture, which only moves by whole pixels. Without
+        // rounding, the feet would slide across it and look like small steps.
+        c.translateBy(x: (2.5 * sin(time * 1.7)).rounded(), y: (3 * sin(time * 1.1)).rounded())
         c.draw(floor, in: CGRect(x: -6, y: -6, width: w + 12, height: h + 12))
         for i in 0...1 {
             let up = CGFloat(max(0, min(1, lift[i]))), x = w * (i == 0 ? 0.27 : 0.73), big = 1 + 0.1 * up

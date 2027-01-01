@@ -53,7 +53,7 @@ struct MineView: View {
                     Text(w.done < 0.62 ? "Getting the sound" : "Listening for the beat").font(.strong(20))
                     Meter(value: w.done, height: 14)
                 } else if fetching {
-                    Text("Getting the video from Photos").font(.strong(20))
+                    Text("Getting the file").font(.strong(20))
                 } else {
                     MainButton("Add a song") { if full { d.sheet = .pro } else { files = true } }
                     MainButton("Add from a video", filled: false) { if full { d.sheet = .pro } else { photos = true } }
@@ -65,7 +65,20 @@ struct MineView: View {
         .onAppear { arrange() }
         .fileImporter(isPresented: $files, allowedContentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie]) { result in
             switch result {
-            case .success(let url): add(url, url.deletingPathExtension().lastPathComponent, secured: true)
+            case .success(let url):
+                let access = url.startAccessingSecurityScopedResource()
+                fetching = true
+                Task {
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let copy = try await Importer.fetch(url)
+                        fetching = false
+                        add(copy, url.deletingPathExtension().lastPathComponent)
+                    } catch {
+                        fetching = false
+                        problem = error.localizedDescription
+                    }
+                }
             case .failure(let error): problem = error.localizedDescription
             }
         }
@@ -79,7 +92,7 @@ struct MineView: View {
                 do {
                     guard let movie = try await item.loadTransferable(type: Movie.self) else { throw Importer.Problem.unreadable }
                     fetching = false
-                    add(movie.url, "My video \(library.own.count + 1)", temporary: true)
+                    add(movie.url, "My video \(library.own.count + 1)")
                 } catch { problem = error.localizedDescription }
             }
         }
@@ -93,13 +106,10 @@ struct MineView: View {
 
     /// Two pale prints fill the page while it is empty.
     private func arrange() { d.show.shot = library.own.isEmpty ? .mine : .plain }
-    private func add(_ url: URL, _ title: String, secured: Bool = false, temporary: Bool = false) {
+    /// `url` is a copy that is not needed afterwards.
+    private func add(_ url: URL, _ title: String) {
         Task {
-            let access = secured && url.startAccessingSecurityScopedResource()
-            defer {
-                if access { url.stopAccessingSecurityScopedResource() }
-                if temporary { try? FileManager.default.removeItem(at: url) }
-            }
+            defer { try? FileManager.default.removeItem(at: url) }
             do {
                 let song = try await library.add(url, title: title)
                 Haptics.success()

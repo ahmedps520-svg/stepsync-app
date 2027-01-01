@@ -10,6 +10,12 @@ final class TapTests: XCTestCase {
         app.launch()
     }
 
+    /// A failed test shows what was on the screen.
+    override func record(_ issue: XCTIssue) {
+        picture("failed-\(name.filter(\.isNumber))")
+        print(app.debugDescription)
+        super.record(issue)
+    }
     private func picture(_ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot())
         a.name = "tap-" + name
@@ -81,7 +87,9 @@ final class TapTests: XCTestCase {
         enter("With my feet")
         button("Play").tap()
         text("One foot on each side", 20)
-        sleep(2)
+        // The drawn feet stand still, so nothing may be counted.
+        sleep(6)
+        text("One foot on each side")
         picture("ready")
         button("Front camera").tap()
         _ = button("Rear camera")

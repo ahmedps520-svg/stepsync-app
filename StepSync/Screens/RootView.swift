@@ -19,6 +19,7 @@ struct RootView: View {
                 }
             }
             .transition(.opacity)
+            .accessibilityHidden(d.chosen != nil)
             if let plan = d.chosen {
                 Color.ink.opacity(0.3).ignoresSafeArea().onTapGesture { d.chosen = nil }.accessibilityLabel("Close").accessibilityAddTraits(.isButton).transition(.opacity).zIndex(1)
                 SongCard(plan: plan).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom)).zIndex(2)
