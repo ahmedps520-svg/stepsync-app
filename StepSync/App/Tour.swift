@@ -1,15 +1,15 @@
 import Foundation
 
-/// A stop on the tour through the worlds.
+/// A stop on the tour across the floors.
 struct Stage: Identifiable, Equatable, Hashable {
     enum Twist: String {
         case none, fast, sharp, boss
         var title: String {
             switch self {
             case .none: ""
-            case .fast: "High speed"
-            case .sharp: "Sharp timing"
-            case .boss: "Boss"
+            case .fast: "Fast"
+            case .sharp: "Exact"
+            case .boss: "Finale"
             }
         }
         var text: String {
@@ -17,7 +17,7 @@ struct Stage: Identifiable, Equatable, Hashable {
             case .none: ""
             case .fast: "The song runs faster than usual."
             case .sharp: "Steps have to be closer to the beat."
-            case .boss: "Misses drain your energy. Keep it above zero until the end."
+            case .boss: "Every miss costs energy. Keep some until the end."
             }
         }
         var symbol: String {

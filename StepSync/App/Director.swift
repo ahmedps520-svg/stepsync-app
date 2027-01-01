@@ -2,7 +2,7 @@ import MetalKit
 import Observation
 import SwiftUI
 
-/// Runs the whole app: which screen is open, what the 3D scene shows and
+/// Runs the whole app: which screen is open, what is printed behind it and
 /// which music plays behind the menus.
 @MainActor @Observable
 final class Director: NSObject, MTKViewDelegate {
@@ -26,11 +26,13 @@ final class Director: NSObject, MTKViewDelegate {
     /// What plays behind the menus.
     private(set) var tune: Song?
 
+    /// The floor everything is printed on.
+    private(set) var world = World.city { didSet { show.world = world } }
+
     @ObservationIgnored let show: Show
-    @ObservationIgnored private(set) var renderer: Renderer?
+    @ObservationIgnored private(set) var printer: Printer?
     @ObservationIgnored private var tuneBeats: Analysis?
     @ObservationIgnored private var last = CACurrentMediaTime()
-    @ObservationIgnored private var quality = 1.0
     @ObservationIgnored private var checkedLoad = 0.0
     @ObservationIgnored private var request = 0
     @ObservationIgnored let robot: Bool
@@ -42,7 +44,7 @@ final class Director: NSObject, MTKViewDelegate {
         let arguments = ProcessInfo.processInfo.arguments
         robot = arguments.contains("-robot")
         screen = profile.save.welcomed || robot ? .home : .welcome
-        show = Show(world: .city, skin: profile.sneaker.skin, shot: .home)
+        show = Show(world: .city, sneaker: profile.sneaker.id, shot: .home)
         super.init()
         apply()
         if let i = arguments.firstIndex(of: "-open"), arguments.count > i + 1 {
@@ -64,8 +66,13 @@ final class Director: NSObject, MTKViewDelegate {
         case "card": go(.songs); chosen = plan(.fingers)
         case "stage": if let s = Tour.next(p.save), let song = Library.shared.song(s.song) { go(.tour); chosen = Plan(song: song, level: s.level, input: .feet, stage: s) }
         case "play", "first": if let plan = plan(.fingers) { play(plan) }
-        case "feet": if let plan = plan(.feet) { play(plan) }
-        case "check": if let plan = plan(.feet) { play(plan); game?.robot = nil }
+        case "feet", "check":
+            // Here the drawn feet play, seen through the camera.
+            if let plan = plan(.feet) {
+                play(plan)
+                game?.robot = nil
+                game?.dances = name
+            }
         default: sheet = Sheet(rawValue: name)
         }
         print("ROBOT open \(name) with \(Library.shared.bundled.count) songs, product list \(Store.shared.products.count)")
@@ -74,7 +81,7 @@ final class Director: NSObject, MTKViewDelegate {
             while true {
                 try? await Task.sleep(for: .seconds(5))
                 let g = game
-                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", renderer?.load ?? 0)) ms, problem \(g?.problem ?? "none")")
+                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", printer?.load ?? 0)) ms, problem \(g?.problem ?? "none")")
                 if let o = outcome, g == nil { print("ROBOT result \(o.score) stars \(o.stars) counts \(o.counts) combo \(o.combo) holds \(o.holds) zones \(o.zones) fevers \(o.fevers) full \(o.full)") }
                 before = drawn
             }
@@ -87,7 +94,7 @@ final class Director: NSObject, MTKViewDelegate {
         Haptics.isOn = p.save.settings.vibration
         Player.shared.effects = Float(p.save.settings.effects)
         show.reduceMotion = p.save.settings.calm || UIAccessibility.isReduceMotionEnabled
-        show.skin = p.sneaker.skin
+        show.sneaker = p.sneaker.id
         p.store()
     }
 
@@ -107,14 +114,16 @@ final class Director: NSObject, MTKViewDelegate {
     }
     private func open(_ to: Screen) {
         if to == .home { before = [] }
-        withAnimation(.smooth(duration: 0.35)) { screen = to }
+        withAnimation(.easeOut(duration: 0.22)) { screen = to }
         switch to {
-        case .locker:
-            show.shot = .locker
+        case .welcome, .home: show.shot = .home
+        case .locker: show.shot = .shoes
+        case .mine: show.shot = .mine
         case .play: break
         case .results: show.shot = .results
-        default: show.shot = .home
+        case .tour, .songs: show.shot = .plain
         }
+        if to == .home, let song = ahead { listen(song) }
         if to != .play, to != .results, tune == nil || !Player.shared.isPlaying { playTune() }
     }
     func welcomeDone() {
@@ -125,14 +134,17 @@ final class Director: NSObject, MTKViewDelegate {
 
     // MARK: - Music behind the menus
 
-    /// Plays a song from its best part, while the shoes dance to it.
+    /// The song of the stage the player is at.
+    private var ahead: Song? { Tour.next(Profile.shared.save).flatMap { Library.shared.song($0.song) } }
+
+    /// Plays a song from its best part, while the prints walk to it.
     func listen(_ song: Song) {
         guard tune != song || !Player.shared.isPlaying else { return }
         request += 1
         let mine = request
         tune = song
         tuneBeats = nil
-        show.world = song.world
+        world = song.world
         Task {
             guard let a = try? await Library.shared.analysis(of: song), request == mine, game == nil else { return }
             tuneBeats = a
@@ -149,7 +161,7 @@ final class Director: NSObject, MTKViewDelegate {
     func playTune() {
         guard game == nil, screen != .welcome || tune == nil else { return }
         let songs = Library.shared.bundled
-        guard let song = tune ?? songs.randomElement() else { return }
+        guard let song = tune ?? (screen == .home || screen == .welcome ? ahead : nil) ?? songs.randomElement() else { return }
         tune = nil
         listen(song)
     }
@@ -176,12 +188,14 @@ final class Director: NSObject, MTKViewDelegate {
         Player.shared.stop()
         Player.shared.effect(.go, volume: 0.7)
         Haptics.thump()
+        world = plan.song.world
+        show.shot = .plain
         let game = Game(plan, show: show)
         if robot { game.robot = 1 }
         self.game = game
         outcome = nil
         if screen != .play, screen != .results { before.append(screen) }
-        withAnimation(.smooth(duration: 0.3)) { screen = .play }
+        withAnimation(.easeOut(duration: 0.2)) { screen = .play }
         UIApplication.shared.isIdleTimerDisabled = true
         Task { await game.prepare() }
     }
@@ -198,6 +212,7 @@ final class Director: NSObject, MTKViewDelegate {
     private func leave() {
         game?.quit()
         game = nil
+        printer?.forget()
         UIApplication.shared.isIdleTimerDisabled = false
     }
     private func ended(_ o: Outcome) {
@@ -234,54 +249,47 @@ final class Director: NSObject, MTKViewDelegate {
         view.framebufferOnly = true
         view.preferredFramesPerSecond = 120
         view.delegate = self
-        if renderer == nil, let library = device.makeDefaultLibrary() { renderer = Renderer(device: device, library: library, output: .bgra8Unorm) }
+        if printer == nil, let library = device.makeDefaultLibrary() { printer = Printer(device: device, library: library, output: .bgra8Unorm, prints: Pictures.folder) }
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {
         let host = CACurrentMediaTime(), passed = host - last
         last = host
-        var now: Show.Now
+        var now = Show.Now(), picture: Picture?
         if let game {
             now = game.tick(host)
             if let o = game.outcome {
                 ended(o)
                 return
             }
+            picture = game.picture
+        } else if let a = tuneBeats, Player.shared.isPlaying {
+            Player.shared.settle()
+            now.time = Player.shared.heard(at: host)
+            now.beat = max(0, a.beat(at: now.time))
+            now.bass = a.level(at: now.time).0
         } else {
-            now = Show.Now()
-            if let a = tuneBeats, Player.shared.isPlaying {
-                Player.shared.settle()
-                let t = Player.shared.heard(at: host)
-                now.time = t
-                now.beat = max(0, a.beat(at: t))
-                (now.bass, now.treble) = a.level(at: t)
-            } else {
-                now.beat = host.truncatingRemainder(dividingBy: 4096) * 1.9
-                (now.bass, now.treble) = (0.3, 0.2)
-            }
+            now.beat = host.truncatingRemainder(dividingBy: 4096) * 1.9
         }
-        guard let renderer, view.drawableSize.height > 0 else { return }
-        show.rise = game != nil && game?.plan.input == .feet ? 0.30 : 0
-        show.advance(passed, now, aspect: Float(view.drawableSize.width / view.drawableSize.height))
-        guard let drawable = view.currentDrawable else { return }
-        renderer.draw(show, into: drawable.texture, scale: quality, present: { $0.present(drawable) })
+        guard let printer, view.bounds.height > 0, let drawable = view.currentDrawable else { return }
+        show.advance(passed, now, width: Float(view.bounds.width), height: Float(view.bounds.height), density: Float(view.drawableSize.width / view.bounds.width))
+        printer.draw(show, picture, into: drawable.texture, present: { $0.present(drawable) })
         drawn += 1
         // Keep it smooth on older phones: fewer pixels first, then fewer pictures.
         if host - checkedLoad > 1.5 {
             checkedLoad = host
-            let budget = 1000 / Double(view.preferredFramesPerSecond)
-            if renderer.load > budget * 0.85 {
-                if quality > 0.66 { quality -= 0.12 } else if view.preferredFramesPerSecond > 60 { view.preferredFramesPerSecond = 60 }
-            } else if renderer.load < budget * 0.45, quality < 1 { quality = min(1, quality + 0.06) }
+            if printer.load > 850 / Double(view.preferredFramesPerSecond) {
+                if view.contentScaleFactor > 2 { view.contentScaleFactor = 2 } else if view.preferredFramesPerSecond > 60 { view.preferredFramesPerSecond = 60 }
+            }
         }
     }
 }
 
-/// The 3D scene behind everything.
+/// The printed sheet behind everything.
 struct SceneView: UIViewRepresentable {
     func makeUIView(context: Context) -> MTKView {
         let v = MTKView()
-        v.contentScaleFactor = min(2, UITraitCollection.current.displayScale)
+        v.contentScaleFactor = UITraitCollection.current.displayScale
         v.isUserInteractionEnabled = false
         Director.shared.attach(v)
         return v

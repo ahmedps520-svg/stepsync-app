@@ -21,6 +21,8 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         var result: Motion.Result
         var divider: Double
         var toes: [SIMD2<Double>]
+        /// How far down the toes are.
+        var focus: Double
     }
 
     let session = AVCaptureSession()
@@ -33,8 +35,20 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private let lock = NSLock()
     private var wantsBoth = false
     private var toes = [SIMD2(0.25, 0.5), SIMD2(0.75, 0.5)]
-    private var gray: [Float] = []
-
+    private var gray = Gray()
+    private var focus = 0.5
+    private var gain: Float = 0
+    private var latest: Picture?
+    private var number = 0
+    #if targetEnvironment(simulator)
+    private let feet = PretendFeet()
+    private var timer: DispatchSourceTimer?
+    private var dance = Dance()
+    /// Tells the drawn feet when to step.
+    func follow(_ d: Dance) { lock.withLock { dance = d } }
+    static let exists = true
+    static func allowed() async -> Bool { true }
+    #else
     static var exists: Bool { AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) != nil }
     static func allowed() async -> Bool {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -43,6 +57,7 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         default: false
         }
     }
+    #endif
 
     // MARK: - Starting and stopping
 
@@ -52,10 +67,25 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             queue.async { [self] in
                 do {
+                    #if !targetEnvironment(simulator)
                     try prepare(side, wide)
+                    #endif
                     motion = Motion(sensitivity: sensitivity, sync: Sync(contentsOf: Bundle.main.url(forResource: "sync", withExtension: "json")))
                     toes = [SIMD2(0.25, 0.5), SIMD2(0.75, 0.5)]
+                    (focus, gain) = (0.5, 0)
+                    #if targetEnvironment(simulator)
+                    let t = DispatchSource.makeTimerSource(queue: queue)
+                    t.schedule(deadline: .now(), repeating: 1.0 / 30, leeway: .milliseconds(1))
+                    t.setEventHandler { [weak self] in
+                        guard let self else { return }
+                        let now = Player.now(), lift = lock.withLock { dance.lift(at: now) }
+                        if let image = feet.picture(lift, at: now) { look(at: image, now) }
+                    }
+                    t.resume()
+                    timer = t
+                    #else
                     if !session.isRunning { session.startRunning() }
+                    #endif
                     done.resume()
                 } catch { done.resume(throwing: error) }
             }
@@ -64,8 +94,14 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     func stop() {
         queue.async { [self] in
             light(false)
+            #if targetEnvironment(simulator)
+            timer?.cancel()
+            timer = nil
+            #else
             if session.isRunning { session.stopRunning() }
+            #endif
             _ = take()
+            lock.withLock { latest = nil }
         }
     }
 
@@ -148,6 +184,8 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             return readings
         }
     }
+    /// The newest picture, and how hard to print it.
+    var picture: (Picture, gain: Float)? { lock.withLock { latest.map { ($0, gain) } } }
 
     // MARK: - Pictures
 
@@ -155,13 +193,25 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         guard let image = CMSampleBufferGetImageBuffer(sample) else { return }
         var time = CMSampleBufferGetPresentationTimeStamp(sample)
         if let clock = session.synchronizationClock { time = CMSyncConvertTime(time, from: clock, to: CMClockGetHostTimeClock()) }
-        shrink(image)
+        look(at: image, time.seconds)
+    }
+    private func look(at image: CVPixelBuffer, _ time: Double) {
+        gray.shrink(image)
         motion.both = lock.withLock { wantsBoth }
-        let ms = time.seconds * 1000
-        let result = motion.update(gray: gray, time: ms)
-        if let map = motion.map { for i in 0...1 where result.feet[i].moving { toes[i] += (toe(map, i) - toes[i]) * 0.3 } }
-        let reading = Reading(time: ms, result: result, divider: motion.divider, toes: toes)
+        let ms = time * 1000
+        let result = motion.update(gray: gray.pixels, time: ms)
+        if let map = motion.map {
+            for i in 0...1 where result.feet[i].moving {
+                toes[i] += (toe(map, i) - toes[i]) * 0.3
+                focus += (toes[i].y - focus) * 0.03
+            }
+        }
+        let around = gray.surroundings(), goal = max(1.7, min(5, 0.2 / (around.spread + 0.012)))
+        let reading = Reading(time: ms, result: result, divider: motion.divider, toes: toes, focus: focus)
+        number += 1
         lock.withLock {
+            gain = gain == 0 ? goal : gain + (goal - gain) * 0.06
+            latest = Picture(buffer: image, number: number, mean: around.mean, columns: around.columns, rows: around.rows)
             readings.append(reading)
             if readings.count > 120 { readings.removeFirst(60) }
         }
@@ -178,29 +228,5 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
         spots.sort { side == .rear ? $0.y < $1.y : $0.y > $1.y }
         let end = spots.prefix((spots.count + 2) / 3)
         return end.reduce(.zero, +) / Double(end.count)
-    }
-
-    /// A grey copy, 160 pixels wide.
-    private func shrink(_ image: CVPixelBuffer) {
-        CVPixelBufferLockBaseAddress(image, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
-        guard let base = CVPixelBufferGetBaseAddressOfPlane(image, 0)?.assumingMemoryBound(to: UInt8.self) else { return }
-        let w = CVPixelBufferGetWidthOfPlane(image, 0), h = CVPixelBufferGetHeightOfPlane(image, 0), row = CVPixelBufferGetBytesPerRowOfPlane(image, 0)
-        let width = Motion.width, height = (width * h / w + 4) / 8 * 8, dots = 3
-        if gray.count != width * height { gray = [Float](repeating: 0, count: width * height) }
-        func spots(_ size: Int, _ count: Int) -> [Int] { (0..<count * dots).map { min(size - 1, Int((Double($0) + 0.5) / Double(dots) * Double(size) / Double(count))) } }
-        let columns = spots(w, width), rows = spots(h, height)
-        gray.withUnsafeMutableBufferPointer { out in
-            for y in 0..<height {
-                for x in 0..<width {
-                    var sum = 0
-                    for a in 0..<dots {
-                        let line = base + rows[y * dots + a] * row
-                        for b in 0..<dots { sum += Int(line[columns[x * dots + b]]) }
-                    }
-                    out[y * width + x] = Float(sum) / Float(dots * dots)
-                }
-            }
-        }
     }
 }

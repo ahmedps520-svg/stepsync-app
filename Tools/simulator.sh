@@ -1,6 +1,7 @@
 #!/bin/bash
-# Opens the screens of the app in a simulator, plays a whole song, and prints
-# small pictures of everything into the log.
+# Opens the screens of the app in a simulator, plays one song by itself and one
+# with drawn feet in front of the camera, and prints small pictures of
+# everything into the log.
 # simulator.sh device StepSync.app
 device=$1 app=$2 id=site.mamar.stepsync
 mkdir -p shots
@@ -24,17 +25,20 @@ for name in home welcome tour songs card stage mine locker settings pro missions
   picture $name
   grep "ROBOT" "shots/$name.log" | tail -1
 done
-open_screen feet 16; picture feet
-open_screen first 6; picture count
-# One whole song, with a picture now and then.
-open_screen play 12
-for i in $(seq 40); do
-  [ "$i" -le 8 ] && picture "play-$i"
-  grep -q "ROBOT result" shots/play.log && break
-  sleep 6
-done
-sleep 4; picture results
-echo "--- the log of the song"
-grep -v "^$" shots/play.log | cut -c1-240 | tail -60
+open_screen first 2; picture count
+# Two whole songs, with a picture now and then.
+song() {  # name, pictures
+  open_screen "$1" 12
+  for i in $(seq 45); do
+    [ "$i" -le "$2" ] && picture "$1-$i"
+    grep -q "ROBOT result" "shots/$1.log" && break
+    sleep 6
+  done
+  sleep 3; picture "$1-results"
+  echo "--- the log of $1"
+  grep "ROBOT" "shots/$1.log" | cut -c1-240 | tail -40
+}
+song play 7
+song feet 8
 grep -hiE "fatal|crash|error" shots/*.log | cut -c1-240 | sort | uniq -c | head -20
-grep -q "ROBOT result" shots/play.log
+grep -q "ROBOT result" shots/play.log && grep -q "ROBOT result" shots/feet.log

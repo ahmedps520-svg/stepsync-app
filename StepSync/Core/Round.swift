@@ -2,7 +2,7 @@ import Foundation
 
 enum Judgement: Int, Codable, CaseIterable {
     case perfect, great, good, miss
-    var title: String { ["PERFECT", "GREAT", "GOOD", "MISS"][rawValue] }
+    var title: String { ["Perfect", "Great", "Good", "Miss"][rawValue] }
     var worth: Double { [1, 0.8, 0.5, 0][rawValue] }
 }
 

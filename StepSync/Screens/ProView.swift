@@ -8,65 +8,66 @@ struct ProView: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let look = Director.shared.world.look
         ScrollView {
-            VStack(spacing: 20) {
-                Image(systemName: "crown.fill").font(.system(size: 52, weight: .black)).foregroundStyle(LinearGradient(colors: [.white, .gold, .orange], startPoint: .top, endPoint: .bottom)).glow(.gold, 22).padding(.top, 40)
-                Text("STEP SYNC PRO").font(.wide(28)).multilineTextAlignment(.center)
-                VStack(alignment: .leading, spacing: 15) {
-                    point("infinity", "As many songs a day as you like")
-                    point("globe", "All eight worlds of the tour")
-                    point("music.note.list", "Every song in the game")
-                    point("square.and.arrow.down.fill", "Any number of your own songs")
-                    point("shoe.2.fill", "The gold and the prism shoes")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(20).background(.white.opacity(0.07), in: .rect(cornerRadius: 26))
-                if store.pro {
-                    Label("Pro is active. Thank you!", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(Color.mint)
-                } else if store.products.isEmpty {
-                    if store.loading { ProgressView() } else {
-                        Text(store.problem ?? "Pro is not for sale yet. Until then everything is open.").font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                        Button("Try again") { Task { await store.load() } }.font(.headline)
+            VStack(alignment: .leading, spacing: 0) {
+                ZStack(alignment: .topLeading) {
+                    Text("Step Sync Pro").title(44).frame(maxWidth: 200, alignment: .leading).padding(.top, 34)
+                    HStack(spacing: 8) {
+                        Sole(id: "gold", width: 52).foregroundStyle(Color(look.left)).rotationEffect(.degrees(-7))
+                        Sole(id: "prism", width: 52, foot: .right).foregroundStyle(Color(look.right)).rotationEffect(.degrees(7)).padding(.top, 26)
                     }
-                } else {
-                    VStack(spacing: 9) {
+                    .frame(maxWidth: .infinity, alignment: .trailing).padding(.top, 26)
+                }
+                .padding(.bottom, 18)
+                ForEach(["As many songs a day as you like", "All eight floors of the tour", "Every song in the game", "Any number of your own songs", "Solid Gold and Prism shoes"], id: \.self) { text in
+                    Rule().opacity(0.14)
+                    Text(text).font(.strong(18)).padding(.vertical, 11)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    if store.pro {
+                        Text("You have Pro. Thank you!").font(.strong(21))
+                    } else if store.products.isEmpty {
+                        if store.loading { Text("Getting the prices") } else {
+                            Text(store.problem ?? "Pro is not for sale yet. Until then everything is open.")
+                            Word("Try again", strong: true, line: true) { Task { await store.load() } }
+                        }
+                    } else {
                         ForEach(store.products) { p in
+                            let on = picked == p.id
                             Button { picked = p.id; Haptics.select() } label: {
                                 HStack {
-                                    Image(systemName: picked == p.id ? "largecircle.fill.circle" : "circle").foregroundStyle(picked == p.id ? Color.gold : .secondary)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(name(p)).font(.headline.weight(.heavy))
-                                        Text(text(p)).font(.caption).foregroundStyle(.secondary)
+                                    VStack(alignment: .leading, spacing: 0) {
+                                        Text(name(p)).font(.strong(18))
+                                        Text(text(p)).font(.plain(15))
                                     }
                                     Spacer()
-                                    Text(p.displayPrice).font(.wide(16))
+                                    Text(p.displayPrice).font(.strong(20))
                                 }
-                                .padding(15).background(.white.opacity(picked == p.id ? 0.14 : 0.06), in: .rect(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(picked == p.id ? Color.gold : .clear, lineWidth: 2))
+                                .foregroundStyle(on ? Color.white : .ink).padding(.horizontal, 16).frame(minHeight: 60)
+                                .background { if on { RoundedRectangle(cornerRadius: 6).fill(Color(look.right * 0.86 + World.Look.ink * 0.14)) } else { RoundedRectangle(cornerRadius: 6).strokeBorder(Color.ink, lineWidth: 2) } }
                             }
-                            .buttonStyle(Press(depth: 0.97)).accessibilityAddTraits(picked == p.id ? .isSelected : [])
+                            .buttonStyle(Press()).accessibilityAddTraits(on ? .isSelected : [])
                         }
-                    }
-                    BigButton(title: busy ? "ONE MOMENT…" : "GET PRO", style: AnyShapeStyle(LinearGradient(colors: [.gold, .orange], startPoint: .top, endPoint: .bottom)), text: .ink) {
-                        guard !busy, let p = store.products.first(where: { $0.id == picked }) else { return }
-                        busy = true
-                        Task {
-                            if await store.buy(p) { dismiss() }
-                            busy = false
+                        MainButton(busy ? "One moment" : "Get Pro") {
+                            guard !busy, let p = store.products.first(where: { $0.id == picked }) else { return }
+                            busy = true
+                            Task {
+                                if await store.buy(p) { dismiss() }
+                                busy = false
+                            }
                         }
+                        .padding(.top, 4)
+                        if let t = store.problem { Text(t).font(.plain(15)) }
                     }
-                    if let t = store.problem { Text(t).font(.footnote).foregroundStyle(.orange).multilineTextAlignment(.center) }
                 }
-                Button("Restore purchases") { Task { await store.restore() } }.font(.subheadline.weight(.bold))
-                Text("Subscriptions renew automatically until you cancel, at least 24 hours before the period ends, in your Apple Account settings. [Terms](https://projects.mamar.site/stepsync/terms.html) · [Privacy](https://projects.mamar.site/stepsync/privacy.html)").font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .padding(.top, 16)
+                Word("Restore purchases", strong: true, line: true) { Task { await store.restore() } }.padding(.top, 6)
+                Text("Subscriptions renew on their own until you cancel, at least 24 hours before the period ends, in your Apple Account settings. [Terms](https://projects.mamar.site/stepsync/terms.html) and [Privacy](https://projects.mamar.site/stepsync/privacy.html)").font(.plain(14)).padding(.top, 6)
             }
-            .padding(22)
+            .padding(.horizontal, 24).padding(.bottom, 30)
         }
         .task { await store.load() }
-    }
-    private func point(_ symbol: String, _ text: String) -> some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.headline.weight(.black)).foregroundStyle(.sync).frame(width: 30)
-            Text(text).font(.subheadline.weight(.semibold))
-        }
     }
     private func name(_ p: Product) -> String { p.id == Store.monthly ? "Monthly" : p.id == Store.yearly ? "Yearly" : "Forever" }
     private func text(_ p: Product) -> String { p.id == Store.monthly ? "per month" : p.id == Store.yearly ? "per year" : "pay once, no subscription" }

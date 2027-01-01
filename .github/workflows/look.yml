@@ -1,10 +1,11 @@
-# Draws pictures of the 3D worlds, to look at them without an iPhone.
-name: Pictures of the worlds
+# Draws pictures of the printed scene, to look at it without an iPhone.
+name: Pictures of the scene
 on:
   workflow_dispatch:
   push:
     paths:
       - "StepSync/Render/**"
+      - "StepSync/Prints/**"
       - "Tools/look/**"
       - ".github/workflows/look.yml"
 permissions:
@@ -22,10 +23,10 @@ jobs:
         run: |
           mkdir -p out/pictures
           xcrun -sdk macosx metal -c StepSync/Render/Shaders.metal -o out/shaders.air &
-          swiftc -O -wmo -o out/look StepSync/Core/*.swift StepSync/Render/*.swift Tools/look/main.swift &
+          swiftc -O -wmo -o out/look StepSync/Core/*.swift StepSync/Render/*.swift StepSync/Engine/Gray.swift StepSync/Engine/PretendFeet.swift Tools/look/main.swift &
           wait %1 && wait %2
           xcrun -sdk macosx metallib out/shaders.air -o out/shaders.metallib
       - name: Draw
-        run: out/look out/shaders.metallib out/pictures
+        run: out/look out/shaders.metallib StepSync/Prints out/pictures
       - name: Print the pictures
         run: for f in out/pictures/*.jpg; do echo "PICTURE $(basename "$f") $(base64 -i "$f" | tr -d '\n') END"; done

@@ -6,110 +6,99 @@ struct ResultsView: View {
     @State private var d = Director.shared
     @State private var shown = 0  // stars that have landed
     @State private var score = 0
-    @State private var bar = false
+    @State private var bars = false
     @State private var image: Image?
     private let p = Profile.shared
 
-    private var title: String {
-        if !o.passed { return "SO CLOSE" }
-        return o.full ? "FULL COMBO!" : ["NICE TRY", "GOOD JOB", "AMAZING", "LEGENDARY"][o.stars]
-    }
+    private var title: String { !o.passed ? "So close" : o.full ? "Not one miss" : ["Warmed up", "Good steps", "Great steps", "On the beat"][o.stars] }
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                Text(title).font(.wide(36)).foregroundStyle(.sync).glow(.white, 8).lineLimit(1).minimumScaleFactor(0.5).padding(.top, 18)
-                VStack(spacing: 1) {
-                    Text(o.plan.song.title).font(.title3.weight(.heavy)).foregroundStyle(.white)
-                    Text("\(o.plan.song.artist) · \(o.plan.level.title)").font(.subheadline.weight(.semibold)).foregroundStyle(.white.opacity(0.75))
-                }
-                HStack(spacing: 10) {
-                    ForEach(0..<3, id: \.self) { i in
-                        let on = i < shown
-                        Image(systemName: "star.fill").font(.system(size: i == 1 ? 74 : 56, weight: .black)).foregroundStyle(on ? AnyShapeStyle(LinearGradient(colors: [.white, .gold, .orange], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(.white.opacity(0.15)))
-                            .shadow(color: on ? .gold.opacity(0.9) : .clear, radius: 18).scaleEffect(on ? 1 : 0.8).rotationEffect(.degrees(on ? 0 : -25)).offset(y: i == 1 ? -8 : 4)
+        let look = o.plan.song.world.look, most = max(1, o.counts.max() ?? 1)
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).title(44).frame(maxWidth: 230, minHeight: 88, alignment: .bottomLeading)
+                    Text(o.plan.song.title).font(.strong(18)).lineLimit(1).frame(maxWidth: 240, alignment: .leading).padding(.top, 10)
+                    Text("\(o.plan.song.artist), \(o.plan.level.title.lowercased())").lineLimit(1).frame(maxWidth: 240, alignment: .leading)
+                    Text(score.formatted()).font(.strong(70)).tracking(-3).monospacedDigit().contentTransition(.numericText(value: Double(score))).lineLimit(1).minimumScaleFactor(0.5).padding(.top, 12)
+                    HStack(spacing: 12) {
+                        Stars(count: shown, size: 24)
+                        if gain.record, o.score > 0 { Text("New best").font(.strong(18)) }
                     }
-                }
-                .accessibilityElement().accessibilityLabel("\(o.stars) of 3 stars")
-                VStack(spacing: 0) {
-                    Text(score.formatted()).font(.wide(50)).monospacedDigit().foregroundStyle(.white).contentTransition(.numericText(value: Double(score))).lineLimit(1).minimumScaleFactor(0.5)
-                    if gain.record, o.score > 0 { Text("NEW RECORD").font(.wide(13, .heavy)).foregroundStyle(Color.gold) }
-                }
-                VStack(spacing: 12) {
-                    HStack(spacing: 8) {
-                        number("Accuracy", "\(Int((o.accuracy * 100).rounded()))%")
-                        number("Best combo", "\(o.combo)")
-                        number("Steps", "\(o.steps)")
-                    }
-                    HStack(spacing: 4) {
+                    .accessibilityElement().accessibilityLabel("\(o.stars) of 3 stars\(gain.record ? ", new best" : "")")
+                    VStack(spacing: 0) {
                         ForEach(Judgement.allCases, id: \.self) { j in
-                            VStack(spacing: 1) {
-                                Text("\(o.counts[j.rawValue])").font(.wide(17)).foregroundStyle([Color.gold, .mint, .leftFoot, Color(red: 1, green: 0.45, blue: 0.45)][j.rawValue])
-                                Text(j.title.capitalized).font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.7))
+                            HStack(spacing: 10) {
+                                Text(j.title).frame(width: 66, alignment: .leading)
+                                GeometryReader { g in
+                                    RoundedRectangle(cornerRadius: 3).fill([Color(look.left), Color(look.right), .ink, .ink.opacity(0.25)][j.rawValue]).frame(width: bars ? max(3, g.size.width * CGFloat(o.counts[j.rawValue]) / CGFloat(most)) : 0)
+                                }
+                                .frame(height: 14)
+                                Text("\(o.counts[j.rawValue])").font(.strong(17)).monospacedDigit().frame(width: 40, alignment: .trailing)
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(height: 29).accessibilityElement(children: .combine)
                         }
                     }
-                    if abs(o.late) > 0.045, o.counts[3] < o.counts.reduce(0, +) { Text(o.late > 0 ? "You were a little late most of the time." : "You were a little early most of the time.").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.75)) }
-                }
-                .padding(16).panel(26)
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Text("Level \(p.level)").font(.wide(15))
-                        Spacer()
-                        Text("+\(gain.xp) XP").font(.wide(15)).foregroundStyle(Color.gold)
+                    .padding(.top, 16)
+                    Text("\(Int((o.accuracy * 100).rounded()))% on time, \(o.combo) in a row, \(o.steps) steps.\(hint)").padding(.top, 10)
+                    Rule().padding(.vertical, 14)
+                    HStack(spacing: 12) {
+                        Text("Level \(p.level)").font(.strong(17))
+                        Meter(value: bars ? p.progress : before, height: 10)
+                        Text("+\(gain.xp) XP").font(.strong(17))
                     }
-                    Meter(value: bar ? p.progress : Profile.level(gain.from) == p.level ? Double(gain.from - Profile.needed(for: p.level)) / Double(Profile.needed(for: p.level + 1) - Profile.needed(for: p.level)) : 0, height: 11)
-                    if Profile.level(gain.from) < p.level { line("arrow.up.circle.fill", "Level up! You are level \(p.level) now", .mint) }
-                    if let s = gain.streak { line("flame.fill", s == 1 ? "First song today" : "\(s) days in a row", .orange) }
-                    ForEach(gain.missions, id: \.self) { line("checkmark.seal.fill", $0, .mint) }
-                    ForEach(gain.unlocked, id: \.self) { line("shoe.2.fill", "New shoes: \(Skins.named($0).title)", .rightFoot) }
+                    ForEach(news, id: \.self) { Text($0).padding(.top, 6) }
                 }
-                .foregroundStyle(.white).padding(16).panel(26)
-                VStack(spacing: 10) {
-                    if let next = upcoming { BigButton(title: "NEXT STAGE", symbol: "forward.fill") { d.proceed(); d.chosen = next } }
-                    HStack(spacing: 10) {
-                        BigButton(title: "AGAIN", symbol: "arrow.counterclockwise", style: upcoming == nil ? AnyShapeStyle(.sync) : AnyShapeStyle(.white.opacity(0.16))) { d.again() }
-                        BigButton(title: "DONE", style: AnyShapeStyle(.white.opacity(0.1))) { d.proceed() }
-                    }
-                    if let image { ShareLink(item: image, preview: SharePreview("\(o.score.formatted()) in Step Sync", image: image)) { Label("Share", systemImage: "square.and.arrow.up").font(.headline.weight(.bold)).foregroundStyle(.white).frame(minHeight: 46) } }
-                }
+                .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
             }
-            .padding(.horizontal, 18).padding(.bottom, 30)
+            .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 4) {
+                if let next = upcoming { MainButton("Next stage") { d.proceed(); d.chosen = next } } else { MainButton("Play again") { d.again() } }
+                HStack {
+                    if upcoming != nil { Word("Play again", strong: true) { d.again() }; Spacer() }
+                    if let image { ShareLink(item: image, preview: SharePreview("\(o.score.formatted()) in Step Sync", image: image)) { Text("Share").font(.strong(17)).frame(minHeight: 44) }.buttonStyle(Press()) } else { Text("Share").font(.strong(17)).frame(minHeight: 44).opacity(0.3) }
+                    Spacer()
+                    Word("Done", strong: true) { d.proceed() }
+                }
+                .padding(.horizontal, upcoming == nil ? 60 : 8)
+            }
+            .padding(.horizontal, 24).padding(.bottom, 8)
         }
-        .scrollIndicators(.hidden)
         .task {
-            withAnimation(.easeOut(duration: 1.1)) { score = o.score }
+            withAnimation(.easeOut(duration: 0.8)) { score = o.score }
+            withAnimation(.easeOut(duration: 0.7).delay(0.15)) { bars = true }
             for i in 0..<o.stars {
-                try? await Task.sleep(for: .milliseconds(i == 0 ? 350 : 380))
-                withAnimation(.spring(duration: 0.4, bounce: 0.6)) { shown = i + 1 }
+                try? await Task.sleep(for: .milliseconds(i == 0 ? 350 : 300))
+                shown = i + 1
                 Player.shared.effect(.star, volume: 0.9)
                 Haptics.hit(.perfect)
-                d.show.confetti(24)
             }
-            withAnimation(.easeInOut(duration: 0.8)) { bar = true }
             if Profile.level(gain.from) < p.level {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(400))
                 Player.shared.effect(.level)
                 Haptics.success()
+                d.show.scatter(16)
             }
             let r = ImageRenderer(content: ShareCard(o: o))
             r.scale = 3
             if let u = r.uiImage { image = Image(uiImage: u) }
         }
     }
+    private var hint: String { abs(o.late) > 0.045 && o.counts[3] < o.counts.reduce(0, +) ? " Mostly a little \(o.late > 0 ? "late" : "early")." : "" }
+    private var before: Double {
+        guard Profile.level(gain.from) == p.level else { return 0 }
+        let a = Profile.needed(for: p.level), b = Profile.needed(for: p.level + 1)
+        return Double(gain.from - a) / Double(b - a)
+    }
+    private var news: [String] {
+        var all: [String] = []
+        if Profile.level(gain.from) < p.level { all.append("You are level \(p.level) now.") }
+        all += gain.unlocked.map { "New shoes: \(Shoes.named($0).title)." }
+        if let s = gain.streak { all.append(s == 1 ? "First song today." : "\(s) days in a row.") }
+        return all + gain.missions.map { "Mission done: \($0.prefix(1).lowercased() + $0.dropFirst())." }
+    }
     private var upcoming: Plan? {
         guard let stage = o.plan.stage, o.passed, o.stars > 0, let next = Tour.next(p.save), next != stage, let song = Library.shared.song(next.song) else { return nil }
         return Plan(song: song, level: next.level, input: o.plan.input, stage: next)
-    }
-    private func number(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 1) {
-            Text(value).font(.wide(21)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
-            Text(title).font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.7))
-        }
-        .frame(maxWidth: .infinity)
-    }
-    private func line(_ symbol: String, _ text: String, _ color: Color) -> some View {
-        Label { Text(text).font(.subheadline.weight(.bold)) } icon: { Image(systemName: symbol).foregroundStyle(color) }
     }
 }
 
@@ -117,18 +106,20 @@ struct ShareCard: View {
     var o: Outcome
     var body: some View {
         let look = o.plan.song.world.look
-        VStack(spacing: 14) {
-            Text("STEP SYNC").font(.wide(28)).foregroundStyle(.white)
-            Cover(song: o.plan.song, size: 150)
-            VStack(spacing: 2) {
-                Text(o.plan.song.title).font(.wide(20)).multilineTextAlignment(.center)
-                Text(o.plan.song.artist).font(.subheadline.weight(.semibold)).opacity(0.8)
+        ZStack(alignment: .topLeading) {
+            look.sheet
+            Sole(id: Profile.shared.sneaker.id, width: 128, foot: .right).foregroundStyle(Color(look.right)).rotationEffect(.degrees(10)).offset(x: 214, y: 84)
+            Sole(id: Profile.shared.sneaker.id, width: 128).foregroundStyle(Color(look.left)).rotationEffect(.degrees(-8)).offset(x: 72, y: -150)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Step Sync").font(.strong(20))
+                Spacer()
+                Text(o.score.formatted()).font(.strong(64)).tracking(-3)
+                Stars(count: o.stars, size: 24).padding(.bottom, 12)
+                Text(o.plan.song.title).font(.strong(20)).lineLimit(2)
+                Text("\(o.plan.song.artist), \(o.plan.level.title.lowercased()), \(Int((o.accuracy * 100).rounded()))% on time").font(.plain(16))
             }
-            Stars(count: o.stars, size: 34)
-            Text(o.score.formatted()).font(.wide(42))
-            Text("\(Int((o.accuracy * 100).rounded()))% · \(o.combo) combo · \(o.steps) steps").font(.subheadline.weight(.bold))
+            .padding(24)
         }
-        .foregroundStyle(.white).padding(28).frame(width: 340, height: 480)
-        .background(LinearGradient(colors: [Color(look.middle * 1.6), Color(look.low), Color(look.accent * 0.5)], startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(Color.ink).frame(width: 360, height: 480).clipped()
     }
 }

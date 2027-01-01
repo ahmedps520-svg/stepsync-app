@@ -6,25 +6,28 @@ struct RootView: View {
     var body: some View {
         ZStack {
             SceneView().ignoresSafeArea()
-            if d.screen != .play, d.screen != .home, d.screen != .welcome, d.screen != .locker {
-                LinearGradient(colors: [.ink.opacity(0.72), .ink.opacity(0.35), .ink.opacity(0.72)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().transition(.opacity)
+            Group {
+                switch d.screen {
+                case .welcome: WelcomeView()
+                case .home: HomeView()
+                case .tour: TourView()
+                case .songs: SongsView()
+                case .mine: MineView()
+                case .locker: LockerView()
+                case .play: if let game = d.game { PlayView(game: game).id(ObjectIdentifier(game)) }
+                case .results: if let o = d.outcome, let g = d.gain { ResultsView(o: o, gain: g) }
+                }
             }
-            switch d.screen {
-            case .welcome: WelcomeView().transition(.opacity)
-            case .home: HomeView().transition(.opacity.combined(with: .scale(scale: 1.04)))
-            case .tour: TourView().transition(.opacity.combined(with: .offset(y: 30)))
-            case .songs: SongsView().transition(.opacity.combined(with: .offset(y: 30)))
-            case .mine: MineView().transition(.opacity.combined(with: .offset(y: 30)))
-            case .locker: LockerView().transition(.opacity)
-            case .play: if let game = d.game { PlayView(game: game).id(ObjectIdentifier(game)).transition(.opacity) }
-            case .results: if let o = d.outcome, let g = d.gain { ResultsView(o: o, gain: g).transition(.opacity) }
-            }
+            .transition(.opacity)
             if let plan = d.chosen {
-                SongCard(plan: plan).zIndex(2).transition(.move(edge: .bottom).combined(with: .opacity))
+                Color.ink.opacity(0.3).ignoresSafeArea().onTapGesture { d.chosen = nil }.accessibilityLabel("Close").accessibilityAddTraits(.isButton).transition(.opacity).zIndex(1)
+                SongCard(plan: plan).frame(maxHeight: .infinity, alignment: .bottom).transition(.move(edge: .bottom)).zIndex(2)
             }
         }
+        .font(.plain(17)).foregroundStyle(Color.ink).tint(.ink)
+        .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { d.show.inset = [Float($0.top), Float($0.bottom)] }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .animation(.spring(duration: 0.4, bounce: 0.18), value: d.chosen == nil)
+        .animation(.easeOut(duration: 0.24), value: d.chosen == nil)
         .sheet(item: $d.sheet) { s in
             Group {
                 switch s {
@@ -34,7 +37,8 @@ struct RootView: View {
                 case .missions: MissionsView()
                 }
             }
-            .presentationDragIndicator(.visible).presentationCornerRadius(34).preferredColorScheme(.dark)
+            .font(.plain(17)).foregroundStyle(Color.ink).tint(.ink).dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .presentationBackground(d.world.look.sheet).presentationCornerRadius(12).preferredColorScheme(.light)
         }
     }
 }

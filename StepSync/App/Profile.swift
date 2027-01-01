@@ -64,12 +64,12 @@ struct Mission: Identifiable, Equatable {
         case .perfects: "Land \(amount) perfect steps"
         case .songs: "Finish \(amount) songs"
         case .combo: "Reach a combo of \(amount)"
-        case .fevers: "Light up Fever \(amount) times"
-        case .zones: "Clear \(amount) Freeze or Shuffle zones"
+        case .fevers: "Reach Fever \(amount) times"
+        case .zones: "Pass \(amount) Freeze or Shuffle zones"
         case .own: "Play a song of your own"
         case .stars: "Earn \(amount) stars"
         case .holds: "Hold \(amount) long tiles to the end"
-        case .worlds: "Play in \(amount) different worlds"
+        case .worlds: "Play on \(amount) different floors"
         }
     }
     var symbol: String {
@@ -162,7 +162,7 @@ final class Profile {
         case .pro: pro
         }
     }
-    var sneaker: Sneaker { Skins.named(save.sneaker) }
+    var sneaker: Sneaker { Shoes.named(save.sneaker) }
 
     // MARK: - After a song
 
@@ -176,7 +176,7 @@ final class Profile {
     }
     func finish(_ r: Outcome) -> Gain {
         newDay()
-        let before = Set(Skins.all.filter { owns($0, pro: false) }.map(\.id))
+        let before = Set(Shoes.all.filter { owns($0, pro: false) }.map(\.id))
         var gain = Gain(from: save.xp)
         save.steps += r.steps
         save.perfects += r.counts[0]
@@ -226,7 +226,7 @@ final class Profile {
             gain.xp += m.xp
         }
         save.xp += gain.xp
-        gain.unlocked = Skins.all.filter { !before.contains($0.id) && owns($0, pro: false) }.map(\.id)
+        gain.unlocked = Shoes.all.filter { !before.contains($0.id) && owns($0, pro: false) }.map(\.id)
         store()
         return gain
     }

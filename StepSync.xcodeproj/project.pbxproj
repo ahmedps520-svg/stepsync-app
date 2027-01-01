@@ -9,7 +9,9 @@
 		A10000000000000000000002 /* StepSync */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFolders = (
+				Fonts,
 				Music,
+				Prints,
 			);
 			path = StepSync;
 			sourceTree = "<group>";

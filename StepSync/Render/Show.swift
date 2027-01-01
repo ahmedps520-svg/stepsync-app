@@ -1,472 +1,447 @@
 import Foundation
-import simd
 
-/// Colors of a pair of sneakers. The last number of each is how much it glows.
-struct Skin: Equatable {
-    var sole, upper, cap, stripes, laces, inside: SIMD4<Float>
+/// One printed shape. Keep this in step with Shaders.metal.
+struct Shape {
+    enum Kind: Float {
+        case box  // filled
+        case frame  // an outline, `extra` is its width
+        case hold  // stripes above a solid foot of `extra` points
+        case sole  // a footprint, `extra` 1 mirrors it
+        case shoe  // a shoe from above in printed dots, `extra` 1 mirrors it
+        case disc
+        case hatch  // diagonal lines, `extra` is half their width
+    }
+    var box: SIMD4<Float>  // middle and half size
+    var tint: SIMD4<Float>  // color and strength
+    var more: SIMD4<Float>  // kind, radius, turn, extra
+    var rest: SIMD4<Float>  // picture, top edge, where it fades in, where it ends
 }
 
-/// Everything that moves in the picture: the road, the shoes, tiles and sparks.
-/// It knows nothing about Metal, `Renderer` draws what it prepares.
+/// What the shader needs to know about the whole sheet.
+struct Sheet {
+    var size = SIMD4<Float>()  // width, height, pixels per point, line between the feet
+    var paper = SIMD4<Float>()
+    var ink = SIMD4<Float>()
+    var left = SIMD4<Float>()
+    var right = SIMD4<Float>()
+    var floor = SIMD4<Float>()  // pattern, its strength, how far it moved, strength of the camera picture
+    var film = SIMD4<Float>()  // contrast, color on the left, color on the right
+    var fade = SIMD4<Float>()  // the camera picture comes in from x to y and goes from z to w
+    var place = SIMD4<Float>()  // where the camera picture lies
+}
+
+/// The camera picture, as the scene sees it.
+struct Film {
+    var gain: Float = 3
+    var glow: [Float] = [0, 0]
+    /// Width by height.
+    var ratio: Float = 0.5625
+    var divider: Float = 0.5
+    /// How far down the toes are.
+    var focus: Float = 0.5
+}
+
+private func clamp(_ x: Float, _ low: Float = 0, _ high: Float = 1) -> Float { max(low, min(high, x)) }
+private func smooth(_ a: Float, _ b: Float, _ x: Float) -> Float {
+    let t = clamp((x - a) / (b - a))
+    return t * t * (3 - 2 * t)
+}
+
+/// Everything that moves: the floor, the tiles, the feet and their prints. It
+/// knows nothing about Metal, `Printer` draws what it prepares. All measures
+/// are points from the top left.
 final class Show {
-    enum Shot { case home, play, locker, results, icon }
+    enum Shot: Int, CaseIterable { case home, play, check, shoes, mine, results, plain }
 
     /// What the game tells it about a moment.
     struct Now {
         var time = 0.0  // of the song, in seconds
         var beat = 0.0
         var bass: Float = 0
-        var treble: Float = 0
-        var speed = 16.0  // of the tiles, per second
-        var travel = 2.1
+        var travel = 2.1  // seconds a tile is on its way
         var tiles: ArraySlice<Round.Tile> = []
         var zones: [Zone] = []
         var fever = false
-        var down = [false, false]  // a finger or a raised foot
-        var lift: [Float] = [0, 0]  // how much each foot moves in the camera picture
-        var calm = false  // a quiet part of the song
-        var dark: Float = 0  // 1 is black
+        var lift: [Float] = [0, 0]  // a raised foot or a finger that is off
+        var moving = false
+        var film: Film?
     }
 
-    var world: World { didSet { if world != oldValue { chunks = [:] } } }
-    var skin: Skin
-    var shot: Shot
+    /// Where things are during a song.
+    struct Layout {
+        var lanes: [Float]  // the middle of each
+        var half: Float
+        var thick: Float  // how long a tile is
+        var dock: Float  // the middle of a tile on its beat
+        var top: Float  // of the frames
+        var tall: Float
+        var start: Float  // tiles fade in below this line
+
+        init(width: Float, height: Float, inset: SIMD2<Float>) {
+            let w = (width - 46) / 2, k = clamp(height / 844, 0.6, 1.2)
+            tall = clamp(height * 0.225, 128, 210)
+            top = height - max(inset.y * 0.6, 0) - 88 * k - tall
+            thick = 58 * clamp(k, 0.8, 1.1)
+            lanes = [18 + w / 2, 28 + w * 1.5]
+            half = w / 2
+            dock = top + thick / 2
+            start = inset.x + 70
+        }
+    }
+
+    var world: World
+    var sneaker: String
+    /// Shoes the player does not have yet are printed pale.
+    var locked = false
+    var shot: Shot { didSet { if shot != oldValue { since = 0 } } }
     var reduceMotion = false
-    /// Moves the picture up, to make room for the camera below it.
-    var rise: Float = 0
+    /// Above and below the part of the screen that is free.
+    var inset = SIMD2<Float>(59, 34)
+    /// Where the words at the bottom of the home and the check screen begin.
+    var low: [Shot: Float] = [:]
 
     // What to draw.
-    private(set) var frame = FrameData()
-    private(set) var view = matrix_identity_float4x4
-    private(set) var boxes: [Instance] = []
-    private(set) var pyramids: [Instance] = []
-    private(set) var rocks: [Instance] = []
-    private(set) var clear: [Instance] = []  // see-through, drawn after the rest
-    private(set) var shoes: [ShoePlace] = []
-    private(set) var sparks: [Spark] = []
+    private(set) var sheet = Sheet()
+    private(set) var shapes: [Shape] = []
+    /// Every second part covers what is below it instead of darkening it.
+    private(set) var cuts = [0]
 
-    private struct Particle {
-        var kind: Spark.Kind
-        var at, speed: Color3
-        var size: Float
-        var color: Color3
-        var life, age: Float
-        var pull: Float = 9
-        var stretch: Float = 1
-        var turn: Float = 0
-        var spin: Float = 0
-        var rides = false  // stays on the road while it moves
-        var grows: Float = 0
-        var side: Float = 1
-    }
-    private struct Shoe {
-        var height: Float = 0
-        var pitch: Float = 0
-        var stomp: Float = 1  // since the last stomp, 0...1
-        var glow: Float = 0
-        var hop: Float = 0
-    }
-    private var chunks: [Int: Scenery] = [:]
-    private var particles: [Particle] = []
-    private var feet = [Shoe(), Shoe()]
-    private var pads: [Float] = [0, 0]
-    private var flash: Float = 0
-    private var fever: Float = 0
-    private var shake: Float = 0
-    private var bright: Float = 1
+    private var width: Float = 390
+    private var height: Float = 844
+    private var shown = Dictionary(uniqueKeysWithValues: Shot.allCases.map { ($0, Float(0)) })
+    private var since: Float = 0
     private var clock = 0.0
-    private var distance = 0.0
-    private var pace = 9.0
-    private var eye = Color3(0, 9, 14)
-    private var target = Color3(0, 0, -6)
-    private var fov: Float = 1
-    private var placed = false
-    private var risen: Float = 0
-    private var lastTime = 0.0
-    private var dice = Dice("sparks")
+    private var scroll: Float = 0
+    private var walk: Float = 0
+    private var lastBeat = 0.0
+    private var look: World.Look
+    private var floor: World
+    private var tone: Float = 1
+    private var thump: Float = 0
+    private var fever: Float = 0
+    private var place: SIMD4<Float>?
+    /// This round is played with the camera, so there are no drawn shoes.
+    private var filmed = false
+    private var dice = Dice("prints")
 
-    init(world: World = .city, skin: Skin, shot: Shot = .home) {
-        self.world = world
-        self.skin = skin
-        self.shot = shot
+    private struct Print {
+        var foot: Foot
+        var born: Double
+        var scroll: Float
+        var strength: Float
+        var at: SIMD2<Float>?  // in the camera picture
     }
+    private struct Stamp {
+        var at: SIMD2<Float>
+        var size, turn: Float
+        var foot: Foot
+        var born: Double
+    }
+    private var prints: [Print] = []
+    private var stamps: [Stamp] = []
+    private var hits: [(born: Double, strength: Float)?] = [nil, nil]
 
-    private func random(_ a: Float, _ b: Float) -> Float { a + (b - a) * Float(dice.roll()) }
-    private func color(_ foot: Foot) -> Color3 { foot == .left ? world.look.left : world.look.right }
-    private static let pad: Float = 1.12
-    private func pad(_ foot: Foot) -> Color3 { [foot == .left ? -Self.pad : Self.pad, 0.03, 0] }
+    init(world: World = .city, sneaker: String = "first", shot: Shot = .home) {
+        self.world = world
+        self.sneaker = sneaker
+        self.shot = shot
+        look = world.look
+        floor = world
+        shown[shot] = 1
+    }
 
     // MARK: - Things that happen
 
-    func step(_ foot: Foot) {
-        feet[foot.rawValue].stomp = 0
-        pads[foot.rawValue] = max(pads[foot.rawValue], 0.7)
+    /// A foot came down without a tile. `at` is where, for the camera check.
+    func step(_ foot: Foot, at place: SIMD2<Float>? = nil) { leave(foot, 0.35, place) }
+    func hit(_ foot: Foot, _ judgement: Judgement) {
+        let strength = Float(0.35 + 0.6 * judgement.worth)
+        hits[foot.rawValue] = (clock, strength)
+        leave(foot, strength, nil)
     }
-    func hit(_ foot: Foot, _ judgement: Judgement, pair: Bool = false) {
-        step(foot)
-        let at = pad(foot), c = color(foot), good = Float(judgement.worth)
-        pads[foot.rawValue] = 1.6 * good + 0.4
-        shake = max(shake, 0.25 * good * (pair ? 1.6 : 1))
-        if judgement == .perfect { flash = max(flash, 0.5) }
-        particles.append(Particle(kind: .ring, at: at + [0, 0.05, 0], speed: .zero, size: 0.9, color: c * 1.2 + 0.1, life: 0.42, age: 0, pull: 0, grows: 2.6 + good))
-        particles.append(Particle(kind: .glow, at: at + [0, 0.04, 0], speed: .zero, size: 1.9, color: c * (0.25 + 0.45 * good), life: 0.32, age: 0, pull: 0))
-        particles.append(Particle(kind: .beam, at: at + [0, 2.2, 0], speed: .zero, size: 0.42, color: c * (0.15 + 0.35 * good), life: 0.28, age: 0, pull: 0, stretch: 5))
-        particles.append(Particle(kind: .print, at: at + [0, 0.02, -0.05], speed: .zero, size: 0.95, color: c * 1.6 + 0.25, life: 1.6, age: 0, pull: 0, rides: true, side: foot == .left ? -1 : 1))
-        for _ in 0..<Int(8 + 18 * good) {
-            let a = random(0, 2 * .pi), v = random(1.5, 5.5)
-            particles.append(Particle(kind: .star, at: at + [random(-0.5, 0.5), 0.1, random(-0.6, 0.6)], speed: [cos(a) * v * 0.6, random(3, 8.5), sin(a) * v * 0.6], size: random(0.06, 0.20), color: c * random(1.2, 2.6) + random(0, 0.6), life: random(0.35, 0.85), age: 0, pull: 14, spin: random(-6, 6)))
+    private func leave(_ foot: Foot, _ strength: Float, _ at: SIMD2<Float>?) {
+        prints.append(Print(foot: foot, born: clock, scroll: scroll, strength: strength, at: at))
+        if prints.count > 24 { prints.removeFirst() }
+    }
+    /// The song opens up: the floor is printed darker for a moment.
+    func drop() { thump = 1 }
+    /// Small prints all over the sheet, for something good.
+    func scatter(_ count: Int) {
+        guard !reduceMotion else { return }
+        func random(_ a: Float, _ b: Float) -> Float { a + (b - a) * Float(dice.roll()) }
+        for i in 0..<count {
+            let foot: Foot = i % 2 == 0 ? .left : .right
+            stamps.append(Stamp(at: [random(0.06, 0.94) * width, random(0.14, 0.66) * height], size: random(15, 30), turn: random(-0.9, 0.9), foot: foot, born: clock + Double(i) * 0.055))
         }
+        if stamps.count > 60 { stamps.removeFirst(stamps.count - 60) }
     }
-    func sustain(_ foot: Foot) {
-        let at = pad(foot), c = color(foot)
-        pads[foot.rawValue] = max(pads[foot.rawValue], 0.9)
-        for _ in 0..<2 {
-            particles.append(Particle(kind: .star, at: at + [random(-0.7, 0.7), 0.1, random(-0.8, 0.5)], speed: [random(-0.6, 0.6), random(2, 6), random(-0.5, 1)], size: random(0.05, 0.13), color: c * 2 + 0.3, life: random(0.3, 0.6), age: 0, pull: 6))
-        }
-    }
-    func miss(_ foot: Foot) { shake = max(shake, 0.12) }
-    func drop() {
-        flash = 1
-        shake = 1
-        for foot in Foot.allCases {
-            let c = color(foot)
-            particles.append(Particle(kind: .ring, at: [0, 0.06, 0], speed: .zero, size: 1, color: c * 1.6, life: 0.9, age: 0, pull: 0, grows: foot == .left ? 16 : 11))
-            fireworks(at: [foot == .left ? -7 : 7, random(7, 10), -24], c)
-        }
-    }
-    func fireworks(at place: Color3, _ c: Color3) {
-        for _ in 0..<70 {
-            let d = normalize(Color3(random(-1, 1), random(-1, 1), random(-1, 1)) + 0.001), v = random(5, 9)
-            particles.append(Particle(kind: .star, at: place, speed: d * v, size: random(0.15, 0.42), color: c * random(1.5, 3) + 0.3, life: random(0.9, 1.7), age: 0, pull: 3.5))
-        }
-    }
-    func startFever() {
-        flash = 1
-        confetti(90)
-    }
-    func confetti(_ count: Int) {
-        let look = world.look
-        for _ in 0..<count {
-            let c = [look.left, look.right, look.accent, Color3(1.5, 1.3, 0.4)][dice.pick(4)]
-            particles.append(Particle(kind: .confetti, at: [random(-3.4, 3.4), random(4.5, 9), random(-9, 2)], speed: [random(-1, 1), random(-1.5, 0.5), random(-0.5, 1.5)], size: random(0.05, 0.10), color: c, life: random(1.8, 3.4), age: 0, pull: 1.6, stretch: random(0.5, 1.8), turn: random(0, 6), spin: random(-9, 9)))
-        }
-    }
-    /// Starts over with an empty road, and flies the camera in.
-    func begin(_ shot: Shot, fly: Bool = true) {
-        self.shot = shot
-        particles = []
-        feet = [Shoe(), Shoe()]
-        (fever, flash, shake) = (0, 0, 0)
-        if fly {
-            eye = [0, 13, 20]
-            target = [0, 0, -30]
-            placed = true
-        }
+    /// A new song starts.
+    func begin() {
+        prints = []
+        stamps = []
+        hits = [nil, nil]
+        scroll = 0
+        fever = 0
+        thump = 0
+        filmed = false
     }
 
-    // MARK: - Every frame
+    /// Where a point on the screen is between the edges of the camera picture.
+    func divider(at x: Float) -> Float? { place.map { clamp((x - $0.x) / $0.z) } }
 
-    func advance(_ passed: Double, _ now: Now, aspect: Float) {
-        let dt = Float(min(0.1, max(0, passed)))
+    // MARK: - Every picture
+
+    private func ease(_ s: Shot) -> Float { smooth(0, 1, shown[s]!) }
+
+    func advance(_ passed: Double, _ now: Now, width: Float, height: Float, density: Float) {
+        let dt = Float(min(0.06, max(0, passed)))
         clock += Double(dt)
-        let look = world.look
-        func ease(_ a: Float, _ b: Float, _ rate: Float) -> Float { a + (b - a) * (1 - exp(-rate * dt)) }
-        func ease3(_ a: Color3, _ b: Color3, _ rate: Float) -> Color3 { a + (b - a) * (1 - exp(-rate * dt)) }
+        since += dt
+        (self.width, self.height) = (width, height)
+        shapes.removeAll(keepingCapacity: true)
+        cuts = [0]
+        for s in Shot.allCases { shown[s] = clamp(shown[s]! + (s == shot ? dt : -dt) / 0.26) }
+        dye(dt)
+        thump *= exp(-dt * 2.2)
+        fever = clamp(fever + (now.fever ? dt : -dt) / 0.3)
 
-        // The road runs as fast as the tiles. In the menus it strolls.
-        let before = distance
-        if shot == .play {
-            let moved = now.time - lastTime
-            distance += moved > -1 && moved < 1 ? moved * now.speed : Double(dt) * now.speed
-        } else {
-            pace = Double(ease(Float(pace), shot == .home ? 7 : shot == .results ? 3 : 1.2, 2))
-            distance += pace * Double(dt)
-        }
-        lastTime = now.time
-        let moved = Float(distance - before)
+        let place = Layout(width: width, height: height, inset: inset)
+        let playing = ease(.play), checking = ease(.check)
+        var middle = width / 2
+        sheet = Sheet()
+        if let film = now.film, playing + checking > 0 {
+            let p = lay(film, place, playing)
+            self.place = p
+            filmed = true
+            middle = p.x + film.divider * p.z
+            let low = self.low[.check] ?? height - 250
+            sheet.place = p
+            sheet.film = [film.gain, film.glow[0], film.glow[1], 0]
+            sheet.fade = [
+                place.start + 10 * playing, place.start + 30 + 120 * playing,
+                low - 34 + (height + 40 - low) * playing, low + 2 + (height + 40 - low) * playing,
+            ]
+        } else { self.place = nil }
 
-        let phase = Float(now.beat - now.beat.rounded(.down))
-        let pulse = pow(1 - phase, 2.4)
-        fever = ease(fever, now.fever ? 1 : 0, 5)
-        flash = ease(flash, 0, 5)
-        shake = ease(shake, 0, 8)
-        bright = ease(bright, (now.calm ? 0.78 : 1) * (1 - now.dark), now.dark > 0 ? 9 : 3)
-        for i in 0..<2 { pads[i] = ease(pads[i], now.down[i] ? 0.55 : 0, 7) }
+        if ease(.home) > 0 { home(now, dt, ease(.home)) }
+        if checking > 0, self.place != nil { check(checking, middle, place) }
+        if playing > 0 { play(now, dt, playing, place) }
+        if ease(.shoes) > 0 { shoes(ease(.shoes)) }
+        if ease(.mine) > 0 { mine(ease(.mine)) }
+        if ease(.results) > 0 { results(ease(.results)) }
+        scattered()
 
-        // Camera. A narrow screen needs more distance to see the whole road.
-        let sway = reduceMotion ? 0 : Float(sin(clock * 0.37)), t = Float(clock)
-        var wantEye: Color3, wantTarget: Color3, wantFov: Float
-        switch shot {
-        case .play:
-            wantFov = 1.02 + 0.10 * fever - 0.02 * pulse
-            let wide = 2.62 / (tan(1.02 / 2) * aspect)
-            wantEye = [0.25 * sway, 0.56 * wide, 0.84 * wide]
-            wantTarget = [0.12 * sway, 0.3, -7.2]
-        case .home:
-            wantFov = 0.98
-            wantEye = [0.45 * sin(t * 0.21), 1.0 + 0.12 * sin(t * 0.3), 5.9]
-            wantTarget = [0, 0.25, -2]
-        case .locker:
-            wantFov = 0.72
-            wantEye = [0, 1.55, 4.9]
-            wantTarget = [0, 0.05, 0]
-        case .icon:
-            wantFov = 0.60
-            wantEye = [0.25, 0.85, 3.35]
-            wantTarget = [0, 0.66, -2]
-        case .results:
-            wantFov = 1.0
-            wantEye = [3.2 * sin(t * 0.15), 3.4, 7.5]
-            wantTarget = [0, 3.0, -8]
-        }
-        if !placed {
-            (eye, target, fov) = (wantEye, wantTarget, wantFov)
-            placed = true
-        }
-        eye = ease3(eye, wantEye, 2.6)
-        target = ease3(target, wantTarget, 3)
-        fov = ease(fov, wantFov, 5)
-        let bend = SIMD2<Float>(
-            reduceMotion ? 0 : 0.0021 * Float(sin(distance * 0.0071)) + 0.0010 * Float(sin(distance * 0.0173 + 1)),
-            -0.0004 + 0.0011 * Float(sin(distance * 0.0049 + 2)))
-        let jolt = reduceMotion ? 0 : shake * 0.16
-        let from = eye + Color3(sin(t * 61) * jolt, sin(t * 73 + 1) * jolt + (shot == .play ? 0.07 * pulse * (0.4 + now.bass) : 0), 0)
-        let roll = (shot == .play ? -bend.x * 22 : 0) + sin(t * 47) * jolt * 0.06
-        view = lookAt(from, target, roll: roll)
-        risen = ease(risen, rise, 4)
-        var projection = perspective(fov * (1 + 0.35 * risen), aspect, 0.1, 420)
-        projection.columns.2.y = -risen
-
-        frame.viewProjection = projection * view
-        frame.inverse = frame.viewProjection.inverse
-        frame.eye = SIMD4(from, Float(clock.truncatingRemainder(dividingBy: 1000)))
-        frame.bend = SIMD4(bend.x, bend.y, Float(distance), Float(now.beat.truncatingRemainder(dividingBy: 64)))
-        frame.sound = SIMD4(now.bass, now.treble, pulse, fever)
-        frame.look = SIMD4(Float(world.index), aspect, flash, bright)
-        frame.top = SIMD4(look.top, 0)
-        frame.middle = SIMD4(look.middle, 0)
-        frame.low = SIMD4(look.low, 0)
-        frame.sun = SIMD4(look.sun, 0)
-        frame.fog = SIMD4(look.fog, look.density)
-        frame.light = SIMD4(look.light, look.ambient)
-        frame.left = SIMD4(look.left, 0)
-        frame.right = SIMD4(look.right, 0)
-        frame.accent = SIMD4(look.accent, 0)
-        frame.pads = SIMD4(pads[0], pads[1], 0, 0)
-        frame.skin = (skin.sole, skin.upper, skin.cap, skin.stripes, skin.laces, skin.inside)
-
-        boxes.removeAll(keepingCapacity: true)
-        pyramids.removeAll(keepingCapacity: true)
-        rocks.removeAll(keepingCapacity: true)
-        clear.removeAll(keepingCapacity: true)
-        shoes.removeAll(keepingCapacity: true)
-        sparks.removeAll(keepingCapacity: true)
-        scenery()
-        if shot == .play {
-            pads(now, pulse)
-            tiles(now)
-        }
-        shoes(now, dt, phase)
-        particles(dt, moved)
+        func four(_ c: Color3) -> SIMD4<Float> { [c.x, c.y, c.z, 1] }
+        let beat = Float(now.beat - now.beat.rounded(.down))
+        let pulse = reduceMotion ? 0 : now.bass * exp(-beat * 4)
+        sheet.size = [width, height, density, middle]
+        sheet.paper = four(look.paper)
+        sheet.ink = four(World.Look.ink)
+        sheet.left = four(look.left)
+        sheet.right = four(look.right)
+        let strength = 0.11 * tone * max(playing * (self.place == nil ? 1 : 0.35), ease(.home) * 0.7)
+        sheet.floor = [Float(floor.index), strength * (1 + 0.45 * pulse + 1.3 * thump), scroll + walk, self.place == nil ? 0 : max(playing, checking)]
     }
 
-    private func scenery() {
-        let size = Double(Scenery.length)
-        let near = Int((distance / size).rounded(.down)) - 1, far = near + 9
-        for n in near...far {
-            let chunk = chunks[n] ?? Scenery(world, n)
-            chunks[n] = chunk
-            let z = Float(distance - Double(n) * size)
-            func add(_ from: [Instance], to list: inout [Instance]) {
-                for var i in from {
-                    i.place.z += z
-                    if i.place.z - i.size.z < 12 { list.append(i) }
-                }
-            }
-            add(chunk.boxes, to: &boxes)
-            add(chunk.pyramids, to: &pyramids)
-            add(chunk.rocks, to: &rocks)
-        }
-        chunks = chunks.filter { $0.key >= near && $0.key <= far }
+    /// The colors glide from one floor to the next.
+    private func dye(_ dt: Float) {
+        let goal = world.look, t = 1 - exp(-dt / 0.16)
+        look.paper += (goal.paper - look.paper) * t
+        look.left += (goal.left - look.left) * t
+        look.right += (goal.right - look.right) * t
+        if floor != world {
+            tone -= dt / 0.16
+            if tone <= 0 { (floor, tone) = (world, 0) }
+        } else { tone = min(1, tone + dt / 0.26) }
     }
 
-    /// Where to land.
-    private func pads(_ now: Now, _ pulse: Float) {
-        for foot in Foot.allCases {
-            let c = color(foot), p = pad(foot), glow = 0.6 + 0.5 * pulse + 1.0 * pads[foot.rawValue]
-            let w: Float = 0.98, h: Float = 0.80, line: Float = 0.035
-            for s in [Float(-1), 1] {
-                boxes.append(Instance(p + [s * w, 0.02, 0], [line, 0.03, h + line], c, glow: glow, corner: 0.03, material: .light))
-                boxes.append(Instance(p + [0, 0.02, s * h], [w + line, 0.03, line], c, glow: glow, corner: 0.03, material: .light))
-            }
-            sparks.append(Spark(.glow, p + [0, 0.02, 0], size: 1.9, c * (0.06 + 0.20 * pads[foot.rawValue] + 0.06 * pulse)))
+    private func cover() { cuts.append(shapes.count) }
+    private func add(
+        _ kind: Shape.Kind, _ x: Float, _ y: Float, _ w: Float, _ h: Float, _ color: Color3, _ alpha: Float,
+        radius: Float = 0, turn: Float = 0, extra: Float = 0, picture: Int = 0, top: Float = -1, enter: Float = 0, low: Float = 0
+    ) {
+        guard alpha > 0.004, w > 0, h > 0, y + h > 0, y - h < height else { return }
+        shapes.append(Shape(box: [x, y, w, h], tint: [color.x, color.y, color.z, min(1, alpha)], more: [kind.rawValue, radius, turn, extra], rest: [Float(picture), top, enter, low]))
+    }
+    private func sole(_ foot: Foot, _ x: Float, _ y: Float, _ size: Float, _ alpha: Float, turn: Float = 0, top: Float = -1, low: Float = 0) {
+        add(.sole, x, y, size, size * 2.6, look.color(foot), alpha, turn: turn, extra: Float(foot.rawValue), picture: Shoes.index(sneaker), top: top, low: low)
+    }
+
+    /// A walk down the page, one step in every bar.
+    private func home(_ now: Now, _ dt: Float, _ alpha: Float) {
+        let low = self.low[.home] ?? height - 330
+        let unit = clamp(min(width / 390, (low - inset.x - 20) / 400), 0.5, 1.5), gait = 178 * unit
+        // Stays on the beat, also when another song begins.
+        let passed = Float(now.beat - lastBeat)
+        lastBeat = now.beat
+        if !reduceMotion {
+            var off = Float((now.beat / 4).truncatingRemainder(dividingBy: 1)) - (walk / gait - (walk / gait).rounded(.down))
+            off -= off.rounded()
+            walk += max(0, (passed > 0 && passed < 1 ? passed / 4 : 0) + off * dt * 1.5) * gait
+        }
+        let newest = Int((walk / gait).rounded(.down)), first = inset.x + 190 * unit
+        for n in stride(from: newest, to: newest - 5, by: -1) {
+            let foot: Foot = n % 2 == 0 ? .left : .right
+            let gone = walk - Float(n) * gait
+            let landed = reduceMotion ? 1 : smooth(0, 9 * unit, gone)
+            sole(foot, width / 2 + (foot == .left ? -75 : 75) * unit, first + gone, 56 * unit * (1.1 - 0.1 * landed), alpha * landed * (0.97 - 0.07 * gone / gait), turn: (foot == .left ? -9 : 8) * 0.01745, low: low)
         }
     }
 
-    private func tiles(_ now: Now) {
-        let speed = Float(now.speed)
-        for tile in now.tiles {
-            let n = tile.note, foot = n.foot
-            let wait = Float(n.time - now.time)
-            if wait > Float(now.travel) * 1.12 { break }
-            let c = color(foot)
-            let seed: Float = (foot == .left ? 0 : 0.5) + (n.pair ? 0.15 : 0)
-            let arrive = min(1, (Float(now.travel) * 1.12 - wait) * 3.5)  // grows out of the haze
-            var head = -wait * speed
-            var length = Float(n.length) * speed
-            var glow: Float = 0.85, height: Float = 0.11, width: Float = 0.98, deep: Float = 0.72, y: Float = 0.12
-            if tile.active {  // being held
-                length = max(0, Float(n.end - now.time) * speed)
-                head = 0
-                glow = 1.5 + 0.3 * Float(sin(now.time * 40))
-                y = 0.09
-            } else if tile.done {
-                let age = Float(now.time - (tile.at ?? now.time))
-                if tile.hit == .miss || tile.hit == nil {  // falls through the road
-                    if age > 0.5 { continue }
-                    glow = 0.12
-                    y = 0.12 - age * age * 9
-                } else {  // bursts
-                    if n.isHold { continue }
-                    if age > 0.16 { continue }
-                    let k = age / 0.16
-                    head = 0
-                    glow = 1.5 * (1 - k)
-                    width *= 1 + 0.35 * k
-                    deep *= 1 + 0.35 * k
-                    height *= 1 - 0.8 * k
-                    y = 0.06
-                }
-            }
-            if head > 8 { continue }
-            width *= 0.6 + 0.4 * arrive
-            let half = deep + length / 2
-            boxes.append(Instance([pad(foot).x, y + (1 - arrive) * 1.2, head - length / 2], [width, height, half], c, glow: glow, corner: 0.1, material: .tile, seed: seed))
-            if !tile.done {
-                sparks.append(Spark(.glow, [pad(foot).x, 0.03, head], size: 1.5, c * 0.2 * arrive))
-                if length > 0.5 {  // the far end of a hold
-                    sparks.append(Spark(.glow, [pad(foot).x, 0.03, head - length], size: 1.3, c * 0.18 * arrive))
-                }
-            }
-            if n.pair && foot == .left && !tile.done && !tile.active {  // both at once
-                boxes.append(Instance([0, y + 0.02, head], [0.2, 0.05, 0.10], [1.5, 1.3, 0.5], glow: 1.3, corner: 0.04, material: .light))
+    /// Puts the camera picture on the screen.
+    private func lay(_ film: Film, _ place: Layout, _ playing: Float) -> SIMD4<Float> {
+        let wide = max(width * 1.2, min(height * 0.62, 560)), tall = wide / film.ratio
+        // For the check it sits between the buttons and the words below.
+        let low = self.low[.check] ?? height - 250
+        let still = SIMD2((width - wide) / 2, min(inset.x + 10, (low + 30 - tall) / 2 + 20))
+        // While playing, the line between the feet sits in the middle and the
+        // toes where the tiles arrive.
+        let x = clamp(width / 2 - film.divider * wide, width - wide, 0)
+        let y = clamp(place.dock + 26 - film.focus * tall, height - tall - 20, height - tall + 130)
+        let at = still + (SIMD2(x, y) - still) * playing
+        return [at.x, at.y, wide, tall]
+    }
+
+    private func check(_ alpha: Float, _ middle: Float, _ place: Layout) {
+        guard let p = self.place else { return }
+        let low = self.low[.check] ?? height - 250, ink = World.Look.ink
+        let from = max(p.y, place.start + 16), to = min(p.y + p.w, low - 22)
+        guard to > from else { return }
+        // The line between the feet, with a grip to drag it.
+        add(.box, middle, (from + to) / 2, 1.5, (to - from) / 2, ink, alpha)
+        add(.box, middle, (from + to) / 2, 9, 22, ink, alpha, radius: 5)
+        for print in prints {
+            guard let at = print.at else { continue }
+            let age = Float(clock - print.born) / 0.9
+            if age > 1 { continue }
+            sole(print.foot, p.x + at.x * p.z, p.y + at.y * p.w, 30 * (1 + 0.25 * smooth(0.12, 0, age)), alpha * smooth(1, 0.5, age), turn: print.foot == .left ? -0.1 : 0.1)
+        }
+    }
+
+    private func play(_ now: Now, _ dt: Float, _ alpha: Float, _ place: Layout) {
+        let (half, thick, dock, lanes, start) = (place.half, place.thick, place.dock, place.lanes, place.start)
+        let travel = Float(now.travel), speed = (dock + thick) / travel  // points per second
+        if now.moving { scroll += speed * dt }
+        func seen(_ y: Float) -> Float { alpha * smooth(start, start + 70, y) }
+        let camera = filmed, bottom = place.top + place.tall, ink = World.Look.ink
+
+        // In Fever both lanes are dyed.
+        if fever > 0 {
+            for foot in Foot.allCases {
+                add(.box, lanes[foot.rawValue], (start + bottom) / 2, half, (bottom - start) / 2, look.color(foot), alpha * 0.17 * smooth(0, 1, fever), radius: 6, enter: start)
+                add(.hatch, lanes[foot.rawValue], (start + bottom) / 2, half, (bottom - start) / 2, look.color(foot), alpha * 0.20 * smooth(0, 1, fever), radius: 6, extra: 1.2, enter: start)
             }
         }
+
+        // Stretches across both lanes.
         for zone in now.zones {
-            let from = -Float(zone.from - now.time) * speed, to = -Float(zone.to - now.time) * speed
-            if from < -speed * Float(now.travel) * 1.15 || to > 7 { continue }
-            let front = min(from, 5), back = max(to, -speed * Float(now.travel) * 1.15)
-            guard front > back + 0.1 else { continue }
-            let c: Color3 = zone.kind == .freeze ? [0.35, 1.0, 1.5] : [1.6, 1.0, 0.12]
-            clear.append(Instance([0, 0.05, (front + back) / 2], [2.16, 0.04, (front - back) / 2], c, glow: 0.5, corner: 0.03, material: .zone, seed: zone.kind == .freeze ? 0 : 1))
-        }
-    }
-
-    private func shoes(_ now: Now, _ dt: Float, _ phase: Float) {
-        let t = Float(clock)
-        for foot in Foot.allCases {
-            let i = foot.rawValue, side: Float = foot == .left ? -1 : 1
-            var place = Color3.zero, turn: Float = 0, scale: Float = 1.5, height: Float = 0, pitch: Float = 0, glow: Float = 0
-            switch shot {
-            case .play:
-                // The shoe lifts when its tile comes close, and stomps when the player does.
-                var coming: Float = 0, holds = false
-                for tile in now.tiles where tile.note.foot == foot {
-                    if tile.active { holds = true }
-                    if tile.done || tile.active { continue }
-                    let wait = Float(tile.note.time - now.time)
-                    if wait < -0.1 { continue }
-                    if wait < 0.30 { coming = sin(min(1, (0.30 - max(0, wait)) / 0.30) * .pi * 0.72) }
-                    break
+            let gap = Float(zone.from - now.time), end = Float(zone.to - now.time)
+            guard gap < travel, end > 0 else { continue }
+            let high = dock - end * speed - thick / 2, low = min(dock - gap * speed + thick / 2, bottom)
+            let x = (lanes[0] + lanes[1]) / 2, w = (lanes[1] - lanes[0]) / 2 + half, y = (high + low) / 2, h = (low - high) / 2
+            guard h > 2 else { continue }
+            let strength = seen(low)
+            add(.frame, x, y, w, h, ink, strength, radius: 6, extra: 3, enter: start)
+            if zone.kind == .freeze {
+                add(.hatch, x, y, w, h, ink, strength * 0.55, radius: 6, extra: 1.6, enter: start)
+            } else {
+                // Many small steps.
+                var at = dock - (Float((zone.from * 4).rounded(.up)) / 4 - Float(now.time)) * speed, n = 0
+                while at > high + 30 {
+                    if at < low - 30 {
+                        let foot: Foot = n % 2 == 0 ? .left : .right
+                        sole(foot, lanes[foot.rawValue], at, 17, seen(at) * 0.9, turn: foot == .left ? -0.12 : 0.12)
+                    }
+                    at -= 46
+                    n += 1
                 }
-                let moving = max(now.lift[i], coming)
-                feet[i].stomp = min(1, feet[i].stomp + dt / 0.22)
-                let down = feet[i].stomp < 1 || holds || now.down[i]
-                let want = down ? 0 : 0.52 * moving
-                feet[i].height += (want - feet[i].height) * (1 - exp(-(down ? 46 : 24) * dt))
-                feet[i].pitch += ((down ? 0 : -0.42 * moving) - feet[i].pitch) * (1 - exp(-26 * dt))
-                feet[i].glow += ((holds ? 1 : 0) - feet[i].glow) * (1 - exp(-12 * dt))
-                // Squash a little on the landing.
-                let squash = feet[i].stomp < 1 ? sin(feet[i].stomp * .pi) * 0.05 : 0
-                place = [side * Self.pad, 0.06 + feet[i].height - squash, 0.05]
-                scale = 1.9
-                height = 0
-                pitch = feet[i].pitch
-                turn = -side * 0.10
-                glow = feet[i].glow + 0.3 * pads[i]
-            case .home:
-                // A little dance: every beat one foot, with a jump now and then.
-                let beat = Int(now.beat.rounded(.down)), bar = (beat / 4) % 4
-                let mine = bar == 3 ? beat % 2 == 1 : beat % 2 == i
-                let k = sin(min(1, phase / 0.62) * .pi)
-                height = mine ? 0.42 * k : 0
-                pitch = mine ? -0.5 * sin(min(1, phase / 0.62) * 2 * .pi) * 0.7 : 0
-                let twist = sin(Float(now.beat) * .pi / 4) * 0.28
-                place = [side * (0.56 + (mine && bar == 1 ? 0.42 * k : 0)), 0.02, 0.5]
-                turn = -side * 0.16 + twist
-                scale = 1.5
-                glow = mine && phase < 0.9 && phase > 0.55 ? 0.5 : 0
-            case .locker:
-                let a = t * 0.55
-                let p = Color3(side * 0.42, 0, 0)
-                place = [p.x * cos(a) + p.z * sin(a), 0.16 + 0.06 * sin(t * 1.6 + side), -p.x * sin(a) + p.z * cos(a)]
-                turn = a
-                scale = 1.62
-                pitch = 0
-            case .icon:
-                if foot == .left { continue }
-                place = [0.02, 0.36, 0.1]
-                turn = 1.02
-                pitch = -0.20
-                scale = 1.62
-            case .results:
-                let k = abs(sin(Float(now.beat) * .pi))
-                place = [side * 0.6, 0.02, 1.2]
-                height = 0.5 * k
-                pitch = -0.25 * k
-                turn = -side * 0.2
             }
-            place.y += height
-            shoes.append(ShoePlace(place: SIMD4(place, turn), pose: SIMD4(side, pitch, scale, glow)))
-            // Light under the shoe, its shadow in this world.
-            sparks.append(Spark(.glow, [place.x, 0.04, place.z], size: 0.95 + 0.4 * height, color(foot) * 0.16))
         }
-        if shot == .icon {
-            boxes.append(Instance([0, 0.10, 0.05], [0.80, 0.07, 0.62], world.look.left, glow: 1.0, corner: 0.1, turn: 0.35, material: .light))
-            sparks.append(Spark(.ring, [0, 0.06, 0.05], size: 1.5, world.look.accent * 1.4, progress: 0.8))
+
+        // Prints that were left on the floor. They show up from under the
+        // shoe, or below the frame with a camera.
+        let size = min(half * 0.62, place.tall * 0.27), foot = place.top + place.tall * 0.56, shoe = min(half * 1.32, place.tall * 0.6)
+        let under = camera ? bottom + 2 : foot + shoe - 8
+        for p in prints where p.at == nil {
+            let fresh = smooth(0.14, 0, Float(clock - p.born))
+            // Real feet matter more than the prints.
+            sole(p.foot, lanes[p.foot.rawValue], foot + scroll - p.scroll, size * (1 + 0.06 * fresh), alpha * p.strength * (camera ? 0.4 : 1), turn: p.foot == .left ? -0.07 : 0.07, top: under)
         }
-        if shot == .locker {
-            sparks.append(Spark(.ring, [0, 0.03, 0], size: 1.75, world.look.accent * 1.2, progress: 0.9))
-            sparks.append(Spark(.glow, [0, 0.02, 0], size: 2.6, world.look.accent * 0.25))
+
+        var near: [Float] = [0, 0], held = [false, false]
+        for tile in now.tiles {
+            let n = tile.note, gap = Float(n.time - now.time), end = gap + Float(n.length)
+            if gap > travel { break }
+            let missed = tile.done && (tile.hit == nil || tile.hit == .miss)
+            if tile.done || end < -0.26 {
+                // A tile that was missed walks on as an empty shape.
+                if !missed || end < -0.9 { continue }
+            }
+            let i = n.foot.rawValue, color = look.color(n.foot), x = lanes[i]
+            var low = dock - gap * speed + thick / 2
+            if tile.active {
+                low = dock + thick / 2
+                held[i] = true
+            } else if !tile.done, gap > -0.2 { near[i] = max(near[i], 1 - gap / 0.42) }
+            let high = low - thick - (tile.active ? max(0, end) : Float(n.length)) * speed
+            let y = (high + low) / 2, h = (low - high) / 2
+            let strength = seen(low) * (missed ? smooth(-0.9, -0.1, end) : 1)
+            if missed {
+                add(.frame, x, y, half, h, color, strength * 0.7, radius: 6, extra: 2)
+            } else {
+                // Long tiles reach in from above, so their top fades on its own.
+                add(n.isHold ? .hold : .box, x, y, half, h, color, strength * (gap < 0 && !tile.active ? smooth(-0.17, -0.02, gap) : 1), radius: 6, extra: thick, enter: n.isHold ? start : 0)
+            }
+            // Both feet at once: one bar joins the two tiles.
+            if n.pair, n.foot == .left, !missed, !tile.active {
+                add(.box, (lanes[0] + lanes[1]) / 2, low - thick / 2, (lanes[1] - lanes[0]) / 2 - half + 14, 5, ink, strength, radius: 5)
+            }
         }
+
+        for f in Foot.allCases {
+            let i = f.rawValue, y = place.top + place.tall / 2, color = look.color(f)
+            var flash: Float = held[i] ? 0.55 : 0
+            if let hit = hits[i], !held[i] { flash = smooth(0.36, 0.04, Float(clock - hit.born)) * hit.strength }
+            add(.box, lanes[i], y, half, place.tall / 2, color, alpha * flash, radius: 6)
+            add(.frame, lanes[i], y, half, place.tall / 2, color, alpha, radius: 6, extra: 3.5 + 3.5 * clamp(near[i]))
+        }
+        if camera { return }
+        // The shoes, on a piece of blank paper so that they stay crisp.
+        func stand(_ blank: Bool) {
+            for f in Foot.allCases {
+                let i = f.rawValue, lift = clamp(now.lift[i]), big = 1 + 0.05 * lift
+                add(.shoe, lanes[i], foot - 7 * lift, shoe / 2 * big, shoe * big, blank ? look.paper : look.color(f), alpha, extra: Float(i), picture: Shoes.index(sneaker))
+            }
+        }
+        cover()
+        stand(true)
+        cover()
+        stand(false)
     }
 
-    private func particles(_ dt: Float, _ moved: Float) {
-        for i in particles.indices {
-            particles[i].age += dt
-            particles[i].speed.y -= particles[i].pull * dt
-            particles[i].at += particles[i].speed * dt
-            particles[i].turn += particles[i].spin * dt
-            if particles[i].rides { particles[i].at.z += moved * 0.35 }
-            if particles[i].at.y < 0.05 && particles[i].speed.y < 0 {  // bounces off the road
-                particles[i].at.y = 0.05
-                particles[i].speed *= [0.6, -0.35, 0.6]
-            }
-        }
-        particles.removeAll { $0.age >= $0.life }
-        if particles.count > 900 { particles.removeFirst(particles.count - 900) }
-        for p in particles {
-            let k = p.age / p.life, fade = p.kind == .ring || p.kind == .print ? 1 - k : 1 - k * k
-            let size = p.size + p.grows * (1 - pow(1 - k, 3))
-            sparks.append(Spark(p.kind, p.at, size: size, p.color * fade, stretch: p.stretch, turn: p.turn, progress: k, side: p.side))
-        }
-        // Dust in the air shows the speed.
-        let look = world.look
-        for i in 0..<46 {
-            let a = Float(i) * 2.399, r = 2.6 + Float(i % 9) * 0.95
-            let z = (Float(i) * 3.7 + Float(distance.truncatingRemainder(dividingBy: 92))).truncatingRemainder(dividingBy: 92) - 84
-            let y = abs(sin(a)) * r + 0.3
-            sparks.append(Spark(.soft, [cos(a) * r, y, z], size: 0.055 + 0.05 * Float(i % 3), (i % 2 == 0 ? look.sun : look.accent) * (0.5 + 0.7 * frame.sound.y), stretch: 1 + 3 * fever))
+    /// The shoe from above beside what it prints.
+    private func shoes(_ alpha: Float) {
+        let unit = clamp(min(width / 390, (height - 360) / 420), 0.45, 1.3), y = inset.x + 70 + 168 * unit
+        let fresh = smooth(0.3, 0, since)
+        add(.shoe, width / 2 - 84 * unit, y - 14 * fresh, 84 * unit, 168 * unit, look.left, alpha * (locked ? 0.45 : 1), turn: -0.05, picture: Shoes.index(sneaker))
+        sole(.right, width / 2 + 88 * unit, y, 60 * unit, alpha * (locked ? 0.3 : 1), turn: 0.05)
+    }
+    /// Two steps that are still missing.
+    private func mine(_ alpha: Float) {
+        let unit = clamp(min(width / 390, height / 844), 0.6, 1.3)
+        sole(.left, width / 2 - 70 * unit, height * 0.53, 54 * unit, alpha * 0.3, turn: -0.14)
+        sole(.right, width / 2 + 70 * unit, height * 0.47, 54 * unit, alpha * 0.3, turn: 0.12)
+    }
+    private func results(_ alpha: Float) {
+        let unit = clamp(min(width / 390, height / 844), 0.6, 1.4), land = smooth(0.1, 0.24, since)
+        sole(.right, width - 92 * unit, inset.x + 176 * unit, 58 * unit * (1.12 - 0.12 * land), alpha * land, turn: 0.175)
+    }
+    private func scattered() {
+        stamps.removeAll { clock > $0.born + 1.7 }
+        for s in stamps {
+            let age = Float(clock - s.born)
+            guard age > 0 else { continue }
+            sole(s.foot, s.at.x, s.at.y, s.size * (1 + 0.3 * smooth(0.12, 0, age)), 0.85 * smooth(0, 0.05, age) * smooth(1.7, 1.0, age), turn: s.turn)
         }
     }
 }

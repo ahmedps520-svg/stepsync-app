@@ -10,10 +10,10 @@ enum Level: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .easy: "Chill"
-        case .normal: "Groove"
-        case .hard: "Hyped"
-        case .expert: "Insane"
+        case .easy: "Easy"
+        case .normal: "Normal"
+        case .hard: "Hard"
+        case .expert: "Expert"
         }
     }
     /// How far off the beat a step may be, in seconds.

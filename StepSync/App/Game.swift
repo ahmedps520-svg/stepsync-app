@@ -1,3 +1,4 @@
+import CoreVideo
 import Foundation
 import Observation
 import UIKit
@@ -70,12 +71,16 @@ final class Game {
     private(set) var failed = false
     /// Which feet showed a step in the check before the song.
     private(set) var checked = [false, false]
+    /// How many steps of each foot the camera saw in the check.
+    private(set) var seen = [0, 0]
     private(set) var dark = false
     private(set) var shaky = false
     private(set) var outcome: Outcome?
 
     @ObservationIgnored let camera = FeetCamera()
-    @ObservationIgnored weak var feetView: FeetView?
+    /// The newest picture of the camera, and how it is printed.
+    @ObservationIgnored private(set) var picture: Picture?
+    @ObservationIgnored private var film: Film?
     @ObservationIgnored private let show: Show
     @ObservationIgnored private let player = Player.shared
     @ObservationIgnored private var music: Analysis?
@@ -95,6 +100,8 @@ final class Game {
     @ObservationIgnored private var closed = false
     /// For the tests in the simulator: plays by itself.
     @ObservationIgnored var robot: Double?
+    /// For the tests in the simulator: the drawn feet step by themselves.
+    @ObservationIgnored var dances: String?
 
     private var usesFeet: Bool { plan.input == .feet }
 
@@ -127,8 +134,7 @@ final class Game {
             player.start()
             Haptics.prepare()
             if closed { return }
-            show.world = song.world
-            show.begin(.play)
+            show.begin()
             if usesFeet, robot == nil { try await openCamera() } else { countdown(from: 0) }
         } catch { if !closed { problem = error.localizedDescription } }
     }
@@ -141,8 +147,13 @@ final class Game {
             return
         }
         checked = [false, false]
+        seen = [0, 0]
         checkedAt = nil
         phase = .check
+        show.shot = .check
+        #if targetEnvironment(simulator)
+        if let dances { camera.follow(Dance(steps: dances == "check" ? [(3, 0)] : (0..<20).map { (3 + 1.1 * Double($0), $0 % 2) }, shift: Player.now())) }
+        #endif
     }
     /// Starts the camera again with other settings.
     func reopen() {
@@ -158,6 +169,7 @@ final class Game {
     private func countdown(from time: Double) {
         resumeAt = time
         phase = .counting
+        show.shot = .play
         until = Player.now() + 3
         count = nil
     }
@@ -167,12 +179,8 @@ final class Game {
     /// Moves the game on and says what to draw.
     func tick(_ host: Double) -> Show.Now {
         var now = Show.Now()
-        now.speed = 36 / plan.level.travel
         now.travel = plan.level.travel
-        guard let round, let music else {
-            now.dark = 0.4
-            return now
-        }
+        guard let round, let music else { return now }
         if usesFeet { readCamera(host) }
         switch phase {
         case .counting:
@@ -192,18 +200,18 @@ final class Game {
         default: break
         }
 
-        let time = phase == .playing ? player.heard(at: host) + 0.010 : (resumeAt ?? player.heard()) - (phase == .counting ? 0 : 0)
+        let time = phase == .playing ? player.heard(at: host) + 0.010 : resumeAt ?? player.heard()
         now.time = time
         now.beat = music.beat(at: max(-8, time))
-        if phase == .playing { (now.bass, now.treble) = music.level(at: time) } else { (now.bass, now.treble) = (0.25, 0.2) }
-        now.calm = [.calm, .intro].contains(music.mood(at: time))
+        now.moving = phase == .playing
+        if now.moving { now.bass = music.level(at: time).0 }
         let start = round.tiles.firstIndex { $0.note.end > time - 1.2 } ?? round.tiles.count
         now.tiles = round.tiles[start...]
         now.zones = round.chart.zones
         now.fever = isFever
-        now.down = usesFeet ? [false, false] : down.map { $0 > 0 }
+        if film == nil { for i in 0...1 { lift[i] += ((down[i] > 0 ? 0 : 1) - lift[i]) * (down[i] > 0 ? 0.6 : 0.15) } }
         now.lift = lift
-        now.dark = phase == .paused ? 0.55 : phase == .over && failed ? 0.5 : 0
+        now.film = film
         return now
     }
 
@@ -221,12 +229,9 @@ final class Game {
                 Haptics.thump()
             }
         }
-        for t in round.tiles where t.active {
-            show.sustain(t.note.foot)
-            if host - lastBuzz > 0.09 {
-                lastBuzz = host
-                Haptics.holding()
-            }
+        if host - lastBuzz > 0.09, round.tiles.contains(where: { $0.active }) {
+            lastBuzz = host
+            Haptics.holding()
         }
         // Only tell the screen what changed.
         if score != round.score { score = round.score }
@@ -241,20 +246,37 @@ final class Game {
 
     private func readCamera(_ host: Double) {
         let readings = camera.take()
-        guard let last = readings.last else {
-            lift = lift.map { $0 * 0.8 }
-            return
+        #if targetEnvironment(simulator)
+        if dances != nil, phase == .playing, let round { camera.follow(Dance(steps: round.chart.notes.map { ($0.time, $0.foot.rawValue) }, shift: host - player.heard(at: host))) }
+        #endif
+        if let (newest, gain) = camera.picture {
+            picture = newest
+            var f = film ?? Film()
+            f.gain = gain
+            f.ratio = Float(CVPixelBufferGetWidthOfPlane(newest.buffer, 0)) / Float(CVPixelBufferGetHeightOfPlane(newest.buffer, 0))
+            if let last = readings.last {
+                f.divider = Float(last.divider)
+                f.focus = Float(last.focus)
+                for (i, foot) in last.result.feet.enumerated() {
+                    // The side that moves turns into its own color.
+                    let goal = foot.moving ? Float(min(1, 0.6 + foot.level / 14)) : 0
+                    f.glow[i] += (goal - f.glow[i]) * (goal > f.glow[i] ? 0.5 : 0.14)
+                }
+            }
+            film = f
         }
+        guard let last = readings.last else { return }
         for r in readings where r.result.ready {
-            for (i, foot) in r.result.feet.enumerated() where foot.started && foot.fresh { feetView?.step(i) }
             if phase == .playing, let round {
                 round.track(r.result.feet, heard: { [player] in player.heard(at: $0 / 1000) }, timing: timing)
             } else if phase == .check {
-                for (i, foot) in r.result.feet.enumerated() where foot.started && foot.fresh && foot.level > 2 * r.result.feet[1 - i].level && !checked[i] {
+                for (i, foot) in r.result.feet.enumerated() where foot.started && foot.fresh {
+                    seen[i] += 1
+                    show.step(Foot(rawValue: i)!, at: SIMD2<Float>(r.toes[i]))
+                    guard foot.level > 2 * r.result.feet[1 - i].level, !checked[i] else { continue }
                     checked[i] = true
                     player.effect(.perfect)
                     Haptics.hit(.perfect)
-                    show.step(Foot(rawValue: i)!)
                     if checked == [true, true] { checkedAt = host }
                 }
             }
@@ -263,10 +285,8 @@ final class Game {
             checkedAt = nil
             begin()
         }
-        lift = last.result.feet.map { $0.moving ? Float(min(1, 0.35 + $0.level / 14)) : 0 }
         if dark != last.result.dark { dark = last.result.dark }
         if shaky != last.result.shaky { shaky = last.result.shaky }
-        feetView?.update(last)
     }
 
     // MARK: - Fingers
@@ -296,39 +316,36 @@ final class Game {
     }
     private func react(_ event: Round.Event) {
         switch event {
-        case .hit(let foot, let j, let late, _, let pair):
-            show.hit(foot, j, pair: pair)
+        case .hit(let foot, let j, let late, _, _):
+            show.hit(foot, j)
             player.effect(j == .perfect ? .perfect : j == .great ? .great : .good, volume: 0.55)
             Haptics.hit(j)
-            say(foot, j.title, j, hint: j == .good ? (late > 0.02 ? "LATE" : late < -0.02 ? "EARLY" : nil) : nil)
-            feetView?.hit(foot.rawValue, j)
+            say(foot, j.title, j, hint: j == .good ? (late > 0.02 ? "late" : late < -0.02 ? "early" : nil) : nil)
             if late != 0 { lates.append(late) }
         case .held(let foot):
             holds += 1
             player.effect(.held, volume: 0.6)
-            say(foot, "HELD", .perfect)
-        case .letGo(let foot): say(foot, "LET GO", nil)
+            say(foot, "Held", .perfect)
+        case .letGo(let foot): say(foot, "Let go", nil)
         case .miss(let foot):
-            show.miss(foot)
-            say(foot, "MISS", .miss)
-        case .stray(let foot, let wrong): if wrong { say(foot, "OTHER FOOT", nil) }
+            say(foot, Judgement.miss.title, .miss)
+        case .stray(let foot, let wrong): if wrong { say(foot, "Other foot", nil) }
         case .fever(let on):
             isFever = on
             if on {
                 fevers += 1
-                show.startFever()
                 player.effect(.fever, volume: 0.7)
                 Haptics.success()
-                announce(.fever, "FEVER", "Double points")
+                announce(.fever, "Fever", "Double points")
             }
         case .zone(let kind, _, _):
             player.effect(kind == .freeze ? .freeze : .shuffle, volume: 0.7)
-            if kind == .freeze { announce(.freeze, "FREEZE", "Don't move") } else { announce(.shuffle, "SHUFFLE", "Step as fast as you can") }
+            if kind == .freeze { announce(.freeze, "Freeze", "Don’t move") } else { announce(.shuffle, "Shuffle", "Step as fast as you can") }
         case .froze:
-            show.confetti(30)
+            show.scatter(10)
             player.effect(.star, volume: 0.6)
-            announce(.good, "ICE COLD", "+250")
-        case .moved: announce(.bad, "YOU MOVED")
+            announce(.good, "Not a move", "+250")
+        case .moved: announce(.bad, "You moved")
         case .shuffle(let n):
             show.step(n % 2 == 0 ? .left : .right)
             player.effect(.good, volume: 0.35)
@@ -338,9 +355,9 @@ final class Game {
             }
         case .shuffled(let good):
             if good {
-                show.confetti(40)
+                show.scatter(12)
                 player.effect(.star, volume: 0.6)
-                announce(.good, "FAST FEET", "+250")
+                announce(.good, "Fast feet", "+250")
             } else { banner = nil }
         case .failed:
             failed = true
@@ -348,7 +365,6 @@ final class Game {
             player.slowDown()
             player.effect(.lose, volume: 0.8)
             Haptics.failure()
-            camera.stop()
             Task {
                 try? await Task.sleep(for: .seconds(1.6))
                 close(passed: false)
@@ -375,12 +391,9 @@ final class Game {
     private func finish() {
         guard phase == .playing else { return }
         phase = .over
-        camera.stop()
         player.effect(.win, volume: 0.8)
         Haptics.success()
-        show.confetti(160)
-        show.fireworks(at: [-3, 7, -14], show.world.look.left)
-        show.fireworks(at: [3, 8, -16], show.world.look.right)
+        show.scatter(26)
         Task {
             try? await Task.sleep(for: .seconds(1.5))
             close(passed: true)
@@ -389,6 +402,7 @@ final class Game {
     private func close(passed: Bool) {
         guard !closed, let round else { return }
         closed = true
+        camera.stop()
         if robot == nil {
             if usesFeet { Profile.shared.save.settings.cameraOffset = timing.offset }
         }

@@ -19,6 +19,7 @@ struct Song: Codable, Identifiable, Equatable, Hashable {
     /// Who to credit, word for word as the licence asks.
     var credit: String?
     var link: String?
+    var licence: String?
     var isFree = false
     var added: Date?
 

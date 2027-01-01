@@ -18,51 +18,51 @@ struct MineView: View {
     private var full: Bool { !Store.shared.unlimited && library.own.count >= Profile.freeOwn }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Header(title: "My Music")
+        VStack(alignment: .leading, spacing: 0) {
+            Header(title: "My music")
             ScrollView {
-                VStack(spacing: 14) {
-                    VStack(spacing: 14) {
-                        Text("Step to your own songs").font(.wide(21)).foregroundStyle(.white).multilineTextAlignment(.center)
-                        Text("Step Sync listens to the song, finds the beat and the drops, and makes the steps for it. Everything stays on your iPhone.").font(.subheadline).foregroundStyle(.white.opacity(0.8)).multilineTextAlignment(.center)
-                        if let w = library.working {
-                            VStack(spacing: 9) {
-                                Meter(value: w.done, height: 10)
-                                Text(w.done < 0.62 ? "Getting the sound…" : "Listening for the beat…").font(.footnote.weight(.bold)).foregroundStyle(.white)
-                            }
-                            .padding(.vertical, 12)
-                        } else if fetching {
-                            ProgressView("Getting the video…").tint(.white).foregroundStyle(.white).padding(.vertical, 12)
-                        } else {
-                            HStack(spacing: 10) {
-                                source("Audio file", "MP3, M4A, WAV", "waveform") { files = true }
-                                source("From a video", "Out of Photos", "film.fill") { photos = true }
-                            }
-                        }
-                        if !Store.shared.unlimited { Text("\(library.own.count) of \(Profile.freeOwn) free songs used. Pro has no limit.").font(.caption.weight(.semibold)).foregroundStyle(.white.opacity(0.65)) }
-                    }
-                    .padding(20).panel(28)
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    Text("Step to your own music. Choose a song or a video with a clear beat. Step Sync listens to it on your iPhone and makes the steps.").padding(.top, 4).padding(.bottom, 14)
                     ForEach(library.own) { s in
-                        SongRow(song: s, playing: d.tune == s) {
-                            d.listen(s)
-                            d.chosen = Plan(song: s, level: p.save.settings.level, input: p.save.settings.input)
-                        }
-                        .contextMenu {
-                            Button("Rename", systemImage: "pencil") {
-                                name = s.title
-                                renaming = s
+                        HStack(spacing: 14) {
+                            SongRow(song: s, playing: d.tune == s) {
+                                Haptics.select()
+                                d.listen(s)
+                                d.chosen = Plan(song: s, level: p.save.settings.level, input: p.save.settings.input)
                             }
-                            Menu("World", systemImage: "globe") { ForEach(World.allCases) { w in Button(w.title) { library.change(s, world: w) } } }
-                            Button("Delete", systemImage: "trash", role: .destructive) { withAnimation { library.remove(s) } }
+                            Menu {
+                                Button("Rename") {
+                                    name = s.title
+                                    renaming = s
+                                }
+                                Menu("Floor") { ForEach(Tour.worlds) { w in Button(w.title) { library.change(s, world: w) } } }
+                                Button("Delete", role: .destructive) {
+                                    withAnimation { library.remove(s) }
+                                    arrange()
+                                }
+                            } label: { Text("Edit").font(.plain(15)).frame(minWidth: 40, minHeight: 44, alignment: .trailing) }
+                            .accessibilityLabel("Edit \(s.title)")
                         }
                     }
-                    if !library.own.isEmpty { Text("Hold a song to rename it, pick its world or delete it.").font(.caption).foregroundStyle(.white.opacity(0.6)) }
-                    Text("Use music you may use. Songs from Apple Music and Spotify are copy protected and can’t be opened here.").font(.caption).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center).padding(.horizontal, 20)
                 }
-                .padding(.horizontal, 16).padding(.bottom, 40)
+                .padding(.horizontal, 24).padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
+            VStack(alignment: .leading, spacing: 12) {
+                if let w = library.working {
+                    Text(w.done < 0.62 ? "Getting the sound" : "Listening for the beat").font(.strong(20))
+                    Meter(value: w.done, height: 14)
+                } else if fetching {
+                    Text("Getting the video from Photos").font(.strong(20))
+                } else {
+                    MainButton("Add a song") { if full { d.sheet = .pro } else { files = true } }
+                    MainButton("Add from a video", filled: false) { if full { d.sheet = .pro } else { photos = true } }
+                }
+                Text("Songs from Apple Music and Spotify are copy protected and can’t be opened.\(Store.shared.unlimited ? "" : " \(library.own.count) of \(Profile.freeOwn) free songs used.")").font(.plain(14))
+            }
+            .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 14)
         }
+        .onAppear { arrange() }
         .fileImporter(isPresented: $files, allowedContentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie]) { result in
             switch result {
             case .success(let url): add(url, url.deletingPathExtension().lastPathComponent, secured: true)
@@ -91,17 +91,8 @@ struct MineView: View {
         }
     }
 
-    private func source(_ title: String, _ text: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
-        Button { if full { d.sheet = .pro } else { action() } } label: {
-            VStack(spacing: 6) {
-                Image(systemName: symbol).font(.system(size: 26, weight: .black)).foregroundStyle(.sync).frame(height: 34)
-                Text(title).font(.subheadline.weight(.heavy)).foregroundStyle(.white)
-                Text(text).font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.65))
-            }
-            .frame(maxWidth: .infinity).padding(.vertical, 15).background(.white.opacity(0.1), in: .rect(cornerRadius: 20)).overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.white.opacity(0.25)))
-        }
-        .buttonStyle(Press())
-    }
+    /// Two pale prints fill the page while it is empty.
+    private func arrange() { d.show.shot = library.own.isEmpty ? .mine : .plain }
     private func add(_ url: URL, _ title: String, secured: Bool = false, temporary: Bool = false) {
         Task {
             let access = secured && url.startAccessingSecurityScopedResource()
@@ -112,6 +103,7 @@ struct MineView: View {
             do {
                 let song = try await library.add(url, title: title)
                 Haptics.success()
+                arrange()
                 d.listen(song)
                 d.chosen = Plan(song: song, level: p.save.settings.level, input: p.save.settings.input)
             } catch {
