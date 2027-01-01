@@ -11,7 +11,7 @@
 			explicitFolders = (
 				Fonts,
 				Music,
-				Prints,
+				Art,
 			);
 			path = StepSync;
 			sourceTree = "<group>";

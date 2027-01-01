@@ -37,7 +37,7 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
     private var toes = [SIMD2(0.25, 0.5), SIMD2(0.75, 0.5)]
     private var gray = Gray()
     private var focus = 0.5
-    private var gain: Float = 0
+    private var brighter: Float = 0
     private var latest: Picture?
     private var number = 0
     #if targetEnvironment(simulator)
@@ -72,7 +72,7 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
                     #endif
                     motion = Motion(sensitivity: sensitivity, sync: Sync(contentsOf: Bundle.main.url(forResource: "sync", withExtension: "json")))
                     toes = [SIMD2(0.25, 0.5), SIMD2(0.75, 0.5)]
-                    (focus, gain) = (0.5, 0)
+                    (focus, brighter) = (0.5, 0)
                     #if targetEnvironment(simulator)
                     let t = DispatchSource.makeTimerSource(queue: queue)
                     t.schedule(deadline: .now(), repeating: 1.0 / 30, leeway: .milliseconds(1))
@@ -186,8 +186,8 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
             return readings
         }
     }
-    /// The newest picture, and how hard to print it.
-    var picture: (Picture, gain: Float)? { lock.withLock { latest.map { ($0, gain) } } }
+    /// The newest picture.
+    var picture: Picture? { lock.withLock { latest } }
 
     // MARK: - Pictures
 
@@ -208,12 +208,12 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
                 focus += (toes[i].y - focus) * 0.03
             }
         }
-        let around = gray.surroundings(), goal = max(1.7, min(5, 0.2 / (around.spread + 0.012)))
+        let goal = max(0.75, min(2.1, 0.46 / max(0.05, gray.brightness)))
         let reading = Reading(time: ms, result: result, divider: motion.divider, toes: toes, focus: focus)
         number += 1
         lock.withLock {
-            gain = gain == 0 ? goal : gain + (goal - gain) * 0.06
-            latest = Picture(buffer: image, number: number, mean: around.mean, columns: around.columns, rows: around.rows)
+            brighter = brighter == 0 ? goal : brighter + (goal - brighter) * 0.06
+            latest = Picture(buffer: image, number: number, light: brighter)
             readings.append(reading)
             if readings.count > 120 { readings.removeFirst(60) }
         }

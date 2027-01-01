@@ -2,8 +2,8 @@ import MetalKit
 import Observation
 import SwiftUI
 
-/// Runs the whole app: which screen is open, what is printed behind it and
-/// which music plays behind the menus.
+/// Runs the whole app: which screen is open, what happens on the street
+/// behind it and which music plays behind the menus.
 @MainActor @Observable
 final class Director: NSObject, MTKViewDelegate {
     static let shared = Director()
@@ -26,11 +26,11 @@ final class Director: NSObject, MTKViewDelegate {
     /// What plays behind the menus.
     private(set) var tune: Song?
 
-    /// The floor everything is printed on.
+    /// The place on the street.
     private(set) var world = World.city { didSet { show.world = world } }
 
     @ObservationIgnored let show: Show
-    @ObservationIgnored private(set) var printer: Printer?
+    @ObservationIgnored private(set) var painter: Painter?
     @ObservationIgnored private var tuneBeats: Analysis?
     @ObservationIgnored private var last = CACurrentMediaTime()
     @ObservationIgnored private var checkedLoad = 0.0
@@ -81,7 +81,7 @@ final class Director: NSObject, MTKViewDelegate {
             while true {
                 try? await Task.sleep(for: .seconds(5))
                 let g = game
-                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", printer?.load ?? 0)) ms, problem \(g?.problem ?? "none"), card \(chosen?.song.id ?? "none")")
+                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", painter?.load ?? 0)) ms, problem \(g?.problem ?? "none"), card \(chosen?.song.id ?? "none")")
                 if let o = outcome, g == nil { print("ROBOT result \(o.score) stars \(o.stars) counts \(o.counts) combo \(o.combo) holds \(o.holds) zones \(o.zones) fevers \(o.fevers) full \(o.full)") }
                 before = drawn
             }
@@ -130,7 +130,9 @@ final class Director: NSObject, MTKViewDelegate {
         case .locker: show.shot = .shoes
         case .mine: show.shot = .mine
         case .play: break
-        case .results: show.shot = .results
+        case .results:
+            show.shot = .results
+            show.triumph = (outcome?.accuracy ?? 0) > 0.8 && outcome?.passed == true
         case .tour, .songs: show.shot = .plain
         }
         if to == .home, let song = ahead { listen(song) }
@@ -147,7 +149,7 @@ final class Director: NSObject, MTKViewDelegate {
     /// The song of the stage the player is at.
     private var ahead: Song? { Tour.next(Profile.shared.save).flatMap { Library.shared.song($0.song) } }
 
-    /// Plays a song from its best part, while the prints walk to it.
+    /// Plays a song from its best part, while the giant dances to it.
     func listen(_ song: Song) {
         guard tune != song || !Player.shared.isPlaying else { return }
         request += 1
@@ -222,7 +224,7 @@ final class Director: NSObject, MTKViewDelegate {
     private func leave() {
         game?.quit()
         game = nil
-        printer?.forget()
+        painter?.forget()
     }
     private func ended(_ o: Outcome) {
         Profile.shared.save.playsToday += 1
@@ -258,7 +260,11 @@ final class Director: NSObject, MTKViewDelegate {
         view.framebufferOnly = true
         view.preferredFramesPerSecond = 120
         view.delegate = self
-        if printer == nil, let library = device.makeDefaultLibrary() { printer = Printer(device: device, library: library, output: .bgra8Unorm, prints: Pictures.folder) }
+        (view.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        guard painter == nil, let library = device.makeDefaultLibrary(), let p = Painter(device: device, library: library, output: .bgra8Unorm) else { return }
+        p.prepare(world, wait: true)
+        painter = p
+        show.prepare = { [weak p] in p?.prepare($0) ?? false }
     }
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
     func draw(in view: MTKView) {
@@ -277,24 +283,26 @@ final class Director: NSObject, MTKViewDelegate {
             now.time = Player.shared.heard(at: host)
             now.beat = max(0, a.beat(at: now.time))
             now.bass = a.level(at: now.time).0
+            now.mood = a.mood(at: now.time)
+            now.lively = true
         } else {
             now.beat = host.truncatingRemainder(dividingBy: 4096) * 1.9
         }
-        guard let printer, view.bounds.height > 0, let drawable = view.currentDrawable else { return }
+        guard let painter, view.bounds.height > 0, let drawable = view.currentDrawable else { return }
         show.advance(passed, now, width: Float(view.bounds.width), height: Float(view.bounds.height), density: Float(view.drawableSize.width / view.bounds.width))
-        printer.draw(show, picture, into: drawable.texture, present: { $0.present(drawable) })
+        painter.draw(show, picture, into: drawable.texture, present: { $0.present(drawable) })
         drawn += 1
         // Keep it smooth on older phones: fewer pixels first, then fewer pictures.
         if host - checkedLoad > 1.5 {
             checkedLoad = host
-            if printer.load > 850 / Double(view.preferredFramesPerSecond) {
+            if painter.load > 850 / Double(view.preferredFramesPerSecond) {
                 if view.contentScaleFactor > 2 { view.contentScaleFactor = 2 } else if view.preferredFramesPerSecond > 60 { view.preferredFramesPerSecond = 60 }
             }
         }
     }
 }
 
-/// The printed sheet behind everything.
+/// The street behind everything.
 struct SceneView: UIViewRepresentable {
     func makeUIView(context: Context) -> MTKView {
         let v = MTKView()

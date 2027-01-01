@@ -37,6 +37,20 @@ final class PretendFeet {
         floor = c?.makeImage()
     }
 
+    /// Brown wood, red shoes and blue trousers. The step detection never sees it.
+    private func color(_ b: CVPixelBuffer, _ lift: [Double]) {
+        guard let plane = CVPixelBufferGetBaseAddressOfPlane(b, 1) else { return }
+        let row = CVPixelBufferGetBytesPerRowOfPlane(b, 1), wide = Self.width / 2, high = Self.height / 2
+        for y in 0..<high {
+            let line = plane.advanced(by: y * row).assumingMemoryBound(to: UInt8.self)
+            for x in 0..<wide {
+                let i = x < wide / 2 ? 0 : 1, side = abs(Double(x) / Double(wide) - (i == 0 ? 0.27 : 0.73)), down = Double(y) / Double(high) - 0.40 + 0.085 * lift[i]
+                let c: (UInt8, UInt8) = down > 0.16 && side < 0.13 ? (150, 118) : down > 0 && side < 0.09 ? (112, 176) : (104, 148)
+                (line[2 * x], line[2 * x + 1]) = c
+            }
+        }
+    }
+
     /// `lift` is how high each foot is, from 0 to 1. `time` moves the hand that
     /// holds the phone a little.
     func picture(_ lift: [Double], at time: Double) -> CVPixelBuffer? {
@@ -45,7 +59,7 @@ final class PretendFeet {
         let b = buffers[turn], w = CGFloat(Self.width), h = CGFloat(Self.height)
         CVPixelBufferLockBaseAddress(b, [])
         defer { CVPixelBufferUnlockBaseAddress(b, []) }
-        if let chroma = CVPixelBufferGetBaseAddressOfPlane(b, 1) { memset(chroma, 128, CVPixelBufferGetBytesPerRowOfPlane(b, 1) * CVPixelBufferGetHeightOfPlane(b, 1)) }
+        color(b, lift)
         guard let base = CVPixelBufferGetBaseAddressOfPlane(b, 0),
             let c = CGContext(data: base, width: Self.width, height: Self.height, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRowOfPlane(b, 0), space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
         else { return nil }

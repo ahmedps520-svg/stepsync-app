@@ -32,8 +32,8 @@
 	<string>Step Sync watches your feet through the camera to notice your steps. Video is never recorded and never leaves your iPhone.</string>
 	<key>UIAppFonts</key>
 	<array>
-		<string>Fonts/FamiljenGrotesk-Regular.ttf</string>
-		<string>Fonts/FamiljenGrotesk-Bold.ttf</string>
+		<string>Fonts/jersey-10-latin-400-normal.ttf</string>
+		<string>Fonts/press-start-2p-latin-400-normal.ttf</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
@@ -55,6 +55,6 @@
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
 	<key>UIUserInterfaceStyle</key>
-	<string>Light</string>
+	<string>Dark</string>
 </dict>
 </plist>

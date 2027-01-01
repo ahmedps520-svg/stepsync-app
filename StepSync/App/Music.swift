@@ -16,6 +16,9 @@ struct Song: Codable, Identifiable, Equatable, Hashable {
     /// Where the best part starts, for the preview.
     var hook = 30.0
     var genre = ""
+    /// How demanding its steps are, from 1 to 4. Songs added by an older version
+    /// get it the next time they are heard.
+    var rating: Int?
     /// Who to credit, word for word as the licence asks.
     var credit: String?
     var link: String?
@@ -71,13 +74,25 @@ final class Library {
         let saved = song.url.deletingPathExtension().appendingPathExtension("beats")
         if let data = try? Data(contentsOf: saved), let a = try? PropertyListDecoder().decode(Analysis.self, from: data), a.version == Analysis.version {
             heard[song.id] = a
+            rate(song, a)
             return a
         }
         let url = song.url
         let a = try await Task.detached(priority: .userInitiated) { try Analysis(samples: Importer.mono(url)) }.value
         heard[song.id] = a
+        rate(song, a)
         if song.origin == .own { try? PropertyListEncoder.binary.encode(a).write(to: saved) }
         return a
+    }
+
+    private func rate(_ song: Song, _ a: Analysis) {
+        guard song.origin == .own, song.rating == nil else { return }
+        Task {
+            let rating = await Task.detached(priority: .utility) { Rating.of(a, seed: song.id) }.value
+            guard let i = own.firstIndex(of: song) else { return }
+            own[i].rating = rating
+            save()
+        }
     }
 
     /// Brings in the music of any audio or video file. The video is not kept.
@@ -89,13 +104,16 @@ final class Library {
         let info = try await Importer.convert(source, to: target) { done in Task { @MainActor in if self.working != nil { self.working?.done = 0.6 * done } } }
         do {
             working?.done = 0.65
-            let a = try await Task.detached(priority: .userInitiated) { try Analysis(samples: Importer.mono(target)) }.value
+            let (a, rating) = try await Task.detached(priority: .userInitiated) {
+                let a = try Analysis(samples: Importer.mono(target))
+                return (a, Rating.of(a, seed: id))
+            }.value
             working?.done = 1
             try PropertyListEncoder.binary.encode(a).write(to: Self.folder.appending(path: id + ".beats"))
             let peak = a.parts.first { $0.mood == .peak }.map { a.beats[min(a.beats.count - 1, max(0, a.first + 4 * $0.bar))] }
             let song = Song(
                 id: id, title: info.title ?? title, artist: info.artist ?? "My music", origin: .own, file: id + ".m4a", world: World.allCases[own.count % World.allCases.count],
-                bpm: a.bpm.rounded(), duration: a.duration, volume: info.volume, hook: peak ?? a.duration * 0.3, added: .now)
+                bpm: a.bpm.rounded(), duration: a.duration, volume: info.volume, hook: peak ?? a.duration * 0.3, rating: rating, added: .now)
             heard[id] = a
             own.insert(song, at: 0)
             save()

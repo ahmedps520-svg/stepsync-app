@@ -79,7 +79,7 @@ final class Game {
     private(set) var outcome: Outcome?
 
     @ObservationIgnored let camera = FeetCamera()
-    /// The newest picture of the camera, and how it is printed.
+    /// The newest picture of the camera, ready to be drawn.
     @ObservationIgnored private(set) var picture: Picture?
     @ObservationIgnored private var film: Film?
     @ObservationIgnored private let show: Show
@@ -206,6 +206,7 @@ final class Game {
         now.time = time
         now.beat = music.beat(at: max(-8, time))
         now.moving = phase == .playing
+        now.mood = time > 0 ? music.mood(at: time) : .intro
         if now.moving { now.bass = music.level(at: time).0 }
         let start = round.tiles.firstIndex { $0.note.end > time - 1.2 } ?? round.tiles.count
         now.tiles = round.tiles[start...]
@@ -251,16 +252,16 @@ final class Game {
         #if targetEnvironment(simulator)
         if dances != nil, phase == .playing, let round { camera.follow(Dance(round.chart, shift: host - player.heard(at: host))) }
         #endif
-        if let (newest, gain) = camera.picture {
+        if let newest = camera.picture {
             picture = newest
             var f = film ?? Film()
-            f.gain = gain
+            f.light = newest.light
             f.ratio = Float(CVPixelBufferGetWidthOfPlane(newest.buffer, 0)) / Float(CVPixelBufferGetHeightOfPlane(newest.buffer, 0))
             if let last = readings.last {
                 f.divider = Float(last.divider)
                 f.focus = Float(last.focus)
                 for (i, foot) in last.result.feet.enumerated() {
-                    // The side that moves turns into its own color.
+                    // The side that moves glows in its own color.
                     let goal = foot.moving ? Float(min(1, 0.6 + foot.level / 14, 1.3 * foot.level)) : 0
                     f.glow[i] += (goal - f.glow[i]) * (goal > f.glow[i] ? 0.5 : 0.14)
                 }
