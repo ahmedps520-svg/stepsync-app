@@ -1,0 +1,33 @@
+# Draws pictures of the 3D worlds, to look at them without an iPhone.
+name: Pictures of the worlds
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "StepSync/Render/**"
+      - "Tools/look/**"
+      - ".github/workflows/look.yml"
+permissions:
+  contents: read
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          mkdir -p out/pictures
+          xcrun -sdk macosx metal -c StepSync/Render/Shaders.metal -o out/shaders.air &
+          swiftc -O -wmo -o out/look StepSync/Core/*.swift StepSync/Render/*.swift Tools/look/main.swift &
+          wait %1 && wait %2
+          xcrun -sdk macosx metallib out/shaders.air -o out/shaders.metallib
+      - name: Draw
+        run: out/look out/shaders.metallib out/pictures
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: out/pictures
