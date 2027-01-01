@@ -29,6 +29,8 @@ A rhythm game for your feet. Hold the iPhone above them, step to real music, and
 
 Open `StepSync.xcodeproj` in Xcode and run it. The simulator has no camera, so the app shows itself drawn feet there.
 
-Without a Mac, the core can be tested with `swift test`, and every push builds the app on GitHub and plays two songs in a simulator. The log of **Play in the simulator** holds pictures as lines `PICTURE name data END`.
+Without a Mac, the core can be tested with `swift test`, and every push builds the app on GitHub, plays two songs in a simulator and taps through all screens. The logs hold pictures as lines `PICTURE name data END`.
+
+`Tests/Files` has a video and a song for these tests, cut from music that is free to use (CC0).
 
 `swift run stepcli` prints beats, tiles or noticed steps for raw files, see the top of `Tools/stepcli/main.swift`.

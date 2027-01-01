@@ -387,10 +387,10 @@ final class Show {
             let y = (high + low) / 2, h = (low - high) / 2
             let strength = seen(low) * (missed ? smooth(-0.9, -0.1, end) : 1)
             if missed {
-                add(.frame, x, y, half, h, color, strength * 0.7, radius: 6, extra: 2)
+                add(.frame, x, y, half, h, color, strength * 0.7, radius: 6, extra: 2, enter: start)
             } else {
-                // Long tiles reach in from above, so their top fades on its own.
-                add(n.isHold ? .hold : .box, x, y, half, h, color, strength * (gap < 0 && !tile.active ? smooth(-0.17, -0.02, gap) : 1), radius: 6, extra: thick, enter: n.isHold ? start : 0)
+                // What reaches in from above fades by itself, line by line.
+                add(n.isHold ? .hold : .box, x, y, half, h, color, strength * (gap < 0 && !tile.active ? smooth(-0.17, -0.02, gap) : 1), radius: 6, extra: thick, enter: start)
             }
             // Both feet at once: one bar joins the two tiles.
             if n.pair, n.foot == .left, !missed, !tile.active {
@@ -434,7 +434,7 @@ final class Show {
     }
     private func results(_ alpha: Float) {
         let unit = clamp(min(width / 390, height / 844), 0.6, 1.4), land = smooth(0.1, 0.24, since)
-        sole(.right, width - 92 * unit, inset.x + 176 * unit, 58 * unit * (1.12 - 0.12 * land), alpha * land, turn: 0.175)
+        sole(.right, width - 46 * unit, inset.x + 176 * unit, 58 * unit * (1.12 - 0.12 * land), alpha * land, turn: 0.175)
     }
     private func scattered() {
         stamps.removeAll { clock > $0.born + 1.7 }

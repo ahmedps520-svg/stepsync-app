@@ -81,7 +81,7 @@ final class Director: NSObject, MTKViewDelegate {
             while true {
                 try? await Task.sleep(for: .seconds(5))
                 let g = game
-                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", printer?.load ?? 0)) ms, problem \(g?.problem ?? "none")")
+                print("ROBOT \(screen) \(g.map { "\($0.phase)" } ?? "-") time \(String(format: "%.1f", Player.shared.heard())) score \(g?.score ?? outcome?.score ?? 0) combo \(g?.combo ?? outcome?.combo ?? 0) fps \((drawn - before) / 5) load \(String(format: "%.1f", printer?.load ?? 0)) ms, problem \(g?.problem ?? "none"), card \(chosen?.song.id ?? "none")")
                 if let o = outcome, g == nil { print("ROBOT result \(o.score) stars \(o.stars) counts \(o.counts) combo \(o.combo) holds \(o.holds) zones \(o.zones) fevers \(o.fevers) full \(o.full)") }
                 before = drawn
             }
@@ -161,7 +161,7 @@ final class Director: NSObject, MTKViewDelegate {
     func playTune() {
         guard game == nil, screen != .welcome || tune == nil else { return }
         let songs = Library.shared.bundled
-        guard let song = tune ?? (screen == .home || screen == .welcome ? ahead : nil) ?? songs.randomElement() else { return }
+        guard let song = tune ?? ([.home, .welcome, .tour].contains(screen) ? ahead : nil) ?? songs.randomElement() else { return }
         tune = nil
         listen(song)
     }

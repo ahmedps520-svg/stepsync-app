@@ -48,6 +48,49 @@ final class MotionTests: XCTestCase {
         return seen
     }
 
+    /// Plays a song of the game: drawn feet, the detector and the score. `rise`
+    /// is how long a lift takes. The pictures arrive 50 ms late, like those of a phone.
+    private func perform(_ id: String, rise: Double, jitter: Double, early: Double) throws -> (round: Round, zones: [Zone], good: Int, offset: Double) {
+        let home = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../StepSync").standardized
+        let music = try PropertyListDecoder().decode(Analysis.self, from: Data(contentsOf: home.appendingPathComponent("Music/\(id).beats")))
+        let chart = Choreographer.chart(for: music, level: .normal, seed: id)
+        let round = Round(chart: chart, rules: .init(level: .normal, camera: true))
+        var good = 0
+        round.report = { if ["froze", "shuffled(true)"].contains("\($0)") { good += 1 } }
+        let motion = Motion(sync: Sync(contentsOf: home.appendingPathComponent("Core/sync.json"))), timing = Timing(0)
+        var dice = Dice(id)
+        var steps = chart.notes.map { ($0.time - early + jitter * (dice.roll() + dice.roll() + dice.roll() - 1.5), $0.foot.rawValue) }
+        for z in chart.zones where z.kind == .shuffle { for i in 1...Int((z.to - z.from) / 0.36) { steps.append((z.from + 0.36 * Double(i), i % 2)) } }
+        steps.sort { $0.0 < $1.0 }
+        var t = -3.0, first = 0
+        while t < min(chart.length, (chart.zones.last?.to ?? 20) + 4) {
+            var lift = [0.0, 0.0]
+            while first < steps.count, steps[first].0 < t { first += 1 }
+            for s in steps[first...].prefix(while: { $0.0 - 1 < t }) where s.0 - rise < t { lift[s.1] = sin((t - s.0 + rise) / rise * .pi) }
+            motion.both = round.wantsBoth(at: t)
+            let r = motion.update(gray: picture(lift, shake: (1.6 * sin(t * 1.7), 1.3 * sin(t * 1.1))), time: (t + 5) * 1000)
+            if r.ready { round.track(r.feet, heard: { $0 / 1000 - 5 }, timing: timing) }
+            round.update(t + 0.05, grace: 0.2)
+            t += 1.0 / 30
+        }
+        return (round, chart.zones, good, timing.offset)
+    }
+    func testASongWithExactFeetIsPerfect() throws {
+        let p = try perform("tricks", rise: 0.28, jitter: 0, early: 0)
+        XCTAssertGreaterThan(Double(p.round.counts[0]), 0.97 * Double(p.round.played))
+        XCTAssertGreaterThan(p.zones.count, 2)
+        XCTAssertEqual(p.good, p.zones.count)
+        // The delay is that of the landing, not of the moment a foot is highest.
+        XCTAssertLessThan(abs(p.offset), 0.06)
+    }
+    func testASongWithSlowAndUnevenFeetGoesWell() throws {
+        let p = try perform("b-3", rise: 0.45, jitter: 0.08, early: 0.04)
+        XCTAssertGreaterThan(Double(p.round.counts[0]), 0.7 * Double(p.round.played))
+        XCTAssertLessThanOrEqual(p.round.counts[3], 2)
+        XCTAssertGreaterThan(p.zones.count, 2)
+        XCTAssertEqual(p.good, p.zones.count)
+    }
+
     func testSeesEveryStepOnTheRightSide() {
         let steps = (0..<14).map { (2.0 + 0.7 * Double($0), [0, 1, 1, 0, 1, 0, 0][$0 % 7]) }
         for sync in [false, true] {

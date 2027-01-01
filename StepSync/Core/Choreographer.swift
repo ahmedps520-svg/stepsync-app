@@ -136,9 +136,9 @@ struct Choreographer {
             guard drop || (change && dice.roll() < 0.6), now.from - busy > apart else { continue }
             let span = before.to - before.from
             // A whole number of beats that is long enough to feel.
-            let beats = beat < 0.42 ? 4.0 : 2.0
+            let beats = beat < 0.62 ? 4.0 : 2.0
             let wantsShuffle = level != .easy && (before.mood == .build || dice.roll() < 0.45) && span >= 7.5 * beat
-            let length = wantsShuffle ? max(beats * 2, 4) * beat : beats * beat
+            let length = wantsShuffle ? (beat < 0.42 ? 8 : 4) * beat : beats * beat
             guard length < span * 0.62 else { continue }
             let from = now.from - length
             zones.append(Zone(kind: wantsShuffle ? .shuffle : .freeze, from: from, to: now.from - 0.12 * beat))

@@ -53,4 +53,4 @@ If steps are missed, ask for the floor, the shoes, the light and how far the pho
 
 ## Pictures without a Mac
 
-Every push plays the app in a simulator. The log of **Play in the simulator** has the pictures. The workflow **Pictures of the scene** draws only the printed parts and is done in a minute.
+Every push plays two songs in a simulator and taps through the app like a player would (`Tests/TapTests`). The logs of **Play in the simulator** and **Tap through the app** have the pictures. The workflow **Pictures of the scene** draws only the printed parts and is done in a minute.

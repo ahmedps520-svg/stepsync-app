@@ -19,7 +19,7 @@ struct ResultsView: View {
                     Text(title).title(44).frame(maxWidth: 230, minHeight: 88, alignment: .bottomLeading)
                     Text(o.plan.song.title).font(.strong(18)).lineLimit(1).frame(maxWidth: 240, alignment: .leading).padding(.top, 10)
                     Text("\(o.plan.song.artist), \(o.plan.level.title.lowercased())").lineLimit(1).frame(maxWidth: 240, alignment: .leading)
-                    Text(score.formatted()).font(.strong(70)).tracking(-3).monospacedDigit().contentTransition(.numericText(value: Double(score))).lineLimit(1).minimumScaleFactor(0.5).padding(.top, 12)
+                    Text(score.formatted()).font(.strong(70)).tracking(-3).monospacedDigit().contentTransition(.numericText(value: Double(score))).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: 270, alignment: .leading).padding(.top, 8)
                     HStack(spacing: 12) {
                         Stars(count: shown, size: 24)
                         if gain.record, o.score > 0 { Text("New best").font(.strong(18)) }
@@ -35,22 +35,24 @@ struct ResultsView: View {
                                 .frame(height: 14)
                                 Text("\(o.counts[j.rawValue])").font(.strong(17)).monospacedDigit().frame(width: 40, alignment: .trailing)
                             }
-                            .frame(height: 29).accessibilityElement(children: .combine)
+                            .frame(height: 27).accessibilityElement(children: .combine)
                         }
                     }
-                    .padding(.top, 16)
+                    .padding(.top, 12)
                     Text("\(Int((o.accuracy * 100).rounded()))% on time, \(o.combo) in a row, \(o.steps) steps.\(hint)").padding(.top, 10)
-                    Rule().padding(.vertical, 14)
+                    Rule().padding(.vertical, 12)
                     HStack(spacing: 12) {
                         Text("Level \(p.level)").font(.strong(17))
                         Meter(value: bars ? p.progress : before, height: 10)
                         Text("+\(gain.xp) XP").font(.strong(17))
                     }
-                    ForEach(news, id: \.self) { Text($0).padding(.top, 6) }
+                    if !news.isEmpty { Text(news.joined(separator: " ")).padding(.top, 6) }
                 }
-                .padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 14)
+                .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 24)
             }
             .scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+            // On a small iPhone the last lines fade out above the buttons.
+            .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 24) } }
             VStack(spacing: 4) {
                 if let next = upcoming { MainButton("Next stage") { d.proceed(); d.chosen = next } } else { MainButton("Play again") { d.again() } }
                 HStack {

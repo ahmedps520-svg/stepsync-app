@@ -42,3 +42,18 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
       - name: Play in the simulator
         run: bash Tools/simulator.sh "$device" build/Build/Products/Debug-iphonesimulator/StepSync.app
+  taps:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot a simulator in the background
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')]
+          print(phones[-1]['udid'])")
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Tap through the app
+        run: bash Tools/taps.sh "$device"

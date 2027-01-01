@@ -154,8 +154,8 @@ final class Round {
                 let time = heard(foot.seen) - timing.offset
                 if zone.kind == .shuffle {
                     if foot.started, time >= zone.from - 0.1, time <= zone.to + 0.1 { shuffleStep() }
-                } else if foot.moving, foot.level >= max(4, 1.2 * foot.need), time > zone.from + 0.5, time < zone.to - 0.3 {
-                    // The foot may set off for the landing on the drop.
+                } else if foot.moving, foot.level >= max(4, 1.2 * foot.need), time > zone.from + 0.5, time < zone.to - 0.55 {
+                    // Slow feet set off half a second before they land on the drop.
                     move()
                 }
             }
@@ -354,23 +354,26 @@ final class Round {
 final class Timing {
     private static let limit = 0.18
     private(set) var offset: Double
-    private var recent: [Double] = []
+    private var recent: [(gap: Double, foot: Foot, tile: Double)] = []
     init(_ offset: Double) { self.offset = max(-Self.limit, min(Self.limit, offset)) }
 
     /// `time` is the moment of a step before any correction.
     func learn<S: Sequence>(_ notes: S, _ foot: Foot, _ time: Double) where S.Element == Note {
-        var a = Double.infinity, b = Double.infinity  // the two closest tiles
+        var a = Double.infinity, b = Double.infinity, tile = 0.0  // the two closest tiles
         for n in notes where n.foot == foot {
             if n.time > time + 2 { break }
             let gap = time - n.time - offset
-            if abs(gap) < abs(a) { b = a; a = gap } else if abs(gap) < abs(b) { b = gap }
+            if abs(gap) < abs(a) { b = a; a = gap; tile = n.time } else if abs(gap) < abs(b) { b = gap }
         }
         // Skip steps that could belong to either of two tiles.
         guard abs(a) <= 0.23, abs(b) >= abs(a) * 1.8 else { return }
-        recent.append(a + offset)
+        // A foot stands still for a moment at the top of a lift. What looks like
+        // a landing there is corrected by the real one that follows.
+        if let i = recent.lastIndex(where: { $0.foot == foot }), recent[i].tile == tile { recent.remove(at: i) }
+        recent.append((a + offset, foot, tile))
         if recent.count > 14 { recent.removeFirst() }
         guard recent.count >= 4 else { return }
-        let goal = max(-Self.limit, min(Self.limit, recent.sorted()[recent.count / 2]))
+        let goal = max(-Self.limit, min(Self.limit, recent.map(\.gap).sorted()[recent.count / 2]))
         offset += (goal - offset) * 0.25
     }
 }

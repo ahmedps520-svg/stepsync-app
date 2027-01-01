@@ -76,6 +76,18 @@ struct Dance: Sendable {
     /// Host time minus time of the song.
     var shift = 0.0
 
+    init() {}
+    init(steps: [(time: Double, foot: Int)], shift: Double) { (self.steps, self.shift) = (steps, shift) }
+    /// Steps on every tile, shuffles where the song wants it and freezes otherwise.
+    init(_ chart: Chart, shift: Double) {
+        self.shift = shift
+        steps = chart.notes.map { ($0.time, $0.foot.rawValue) }
+        for z in chart.zones where z.kind == .shuffle {
+            for i in 1...max(1, Int((z.to - z.from) / 0.36)) { steps.append((z.from + 0.36 * Double(i), i % 2)) }
+        }
+        steps.sort { $0.time < $1.time }
+    }
+
     func lift(at host: Double) -> [Double] {
         var up = [0.0, 0.0]
         let time = host - shift, rise = 0.28

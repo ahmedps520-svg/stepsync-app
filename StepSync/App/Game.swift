@@ -219,7 +219,7 @@ final class Game {
         player.settle()
         let time = player.heard(at: host)
         if robot != nil { autoplay(time, round) }
-        round.update(time - (usesFeet ? 0 : timing.offset), down: down.map { $0 > 0 }, grace: usesFeet && robot == nil ? 0.12 : 0)
+        round.update(time - (usesFeet ? 0 : timing.offset), down: down.map { $0 > 0 }, grace: usesFeet && robot == nil ? 0.2 : 0)
         if usesFeet { camera.expectBoth(round.wantsBoth(at: time - timing.offset)) }
         if let drop = drops.first, time >= drop {
             drops.removeFirst()
@@ -247,7 +247,7 @@ final class Game {
     private func readCamera(_ host: Double) {
         let readings = camera.take()
         #if targetEnvironment(simulator)
-        if dances != nil, phase == .playing, let round { camera.follow(Dance(steps: round.chart.notes.map { ($0.time, $0.foot.rawValue) }, shift: host - player.heard(at: host))) }
+        if dances != nil, phase == .playing, let round { camera.follow(Dance(round.chart, shift: host - player.heard(at: host))) }
         #endif
         if let (newest, gain) = camera.picture {
             picture = newest
