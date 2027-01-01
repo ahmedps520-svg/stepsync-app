@@ -53,7 +53,7 @@ for s, i in done:
         continue
     songs.append({"id": s["id"], "title": s["title"], "artist": s["artist"], "origin": "bundled", "file": s["id"] + ".m4a", "world": s["world"],
                   "bpm": round(i["bpm"]), "duration": round(i["duration"], 3), "volume": 1, "hook": round(s.get("hook", i["hook"]), 2), "genre": s["genre"],
-                  "credit": s["credit"], "link": s["link"], "isFree": s.get("free", False)})
+                  "credit": s["credit"], "link": s["link"], "licence": s["licence"], "isFree": s.get("free", False)})
     n = i["steps"][1]
     print(f"{s['id']:30} {s['world']:7} {i['bpm']:6.1f} BPM uneven {i['uneven']:.3f} {i['duration']:5.0f} s {i['loud']:6.1f} LUFS  normal {n['rate']:.2f}/s holds {n['holds']} pairs {n['pairs']} zones {n['zones']} {' '.join(i['parts'])[:80]}")
 json.dump(songs, open(f"{out}/songs.json", "w"), indent=1, ensure_ascii=False)

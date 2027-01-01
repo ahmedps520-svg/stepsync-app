@@ -39,6 +39,17 @@ case "prepare":
             print(String(data: try JSONSerialization.data(withJSONObject: out, options: .sortedKeys), encoding: .utf8)!)
         } catch { print("{\"file\":\"\(path)\",\"error\":\"\(error)\"}") }
     }
+case "web":
+    // What the website needs to know about a song, as one line of JSON per `.beats` file.
+    for path in arguments[2...] {
+        let a = try! PropertyListDecoder().decode(Analysis.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+        let strength = a.moments.map { String(Int(min(9, max(0, $0.strength.rounded())))) }.joined()
+        let out: [String: Any] = [
+            "id": URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent, "first": a.first, "chart": strength,
+            "beats": a.beats.map { Int(($0 * 1000).rounded()) }, "parts": a.parts.map { [$0.bar, $0.mood.rawValue] as [Any] },
+        ]
+        print(String(data: try! JSONSerialization.data(withJSONObject: out, options: .sortedKeys), encoding: .utf8)!)
+    }
 case "chart":
     for path in arguments[2...] {
         guard let a = try? Analysis(samples: floats(path)) else { continue }
@@ -69,5 +80,5 @@ case "motion":
         }
         print("frames", frames, "ms", Date().timeIntervalSince(start) * 1000 / Double(max(1, frames)))
     }
-default: print("usage: stepcli beats|prepare|chart|motion files")
+default: print("usage: stepcli beats|prepare|web|chart|motion files")
 }
