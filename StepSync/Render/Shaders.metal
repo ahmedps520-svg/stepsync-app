@@ -75,8 +75,8 @@ static float3 sky(float3 d, constant Frame &f) {
         float r = length(s), size = 0.235 + 0.012 * pulse;
         float bars = step(0.0, sin((h - 0.17) * 95 + 0.5) + clamp((h - 0.16) * 9, -0.65, 2.0));
         float disc = smoothstep(size, size - 0.006, r) * mix(1.0, bars, step(h, 0.20));
-        c += f.sun.rgb * exp(-r * 4.2) * (0.5 + 0.25 * bass);
-        c = mix(c, mix(float3(1.5, 0.22, 0.55), float3(1.7, 1.25, 0.35), smoothstep(-0.03, 0.38, h)), disc);
+        c += f.sun.rgb * exp(-r * 5.0) * (0.32 + 0.2 * bass);
+        c = mix(c, mix(float3(1.5, 0.10, 0.50), float3(2.1, 1.05, 0.16), smoothstep(0.0, 0.38, h)), disc);
         c += stars(d, 46) * smoothstep(0.3, 0.6, h);
         float cloud = smoothstep(0.52, 0.8, fbm(float2(side * 2.4 + t * 0.01, h * 16)));
         c += float3(1.0, 0.35, 0.5) * cloud * 0.30 * smoothstep(0.02, 0.12, h) * smoothstep(0.55, 0.15, h);
@@ -84,7 +84,7 @@ static float3 sky(float3 d, constant Frame &f) {
         c += (stars(d, 34) * 1.2 + stars(d.zyx * float3(1, 1, -1), 60) * 0.7);
         float n = fbm(float2(side * 2.2 + 3, h * 3.2 - t * 0.008));
         float n2 = fbm(float2(side * 3.1 - 5, h * 4 + t * 0.006));
-        c += mix(f.accent.rgb, f.sun.rgb, n2) * pow(n, 2.6) * 1.9;
+        c += mix(f.accent.rgb, f.sun.rgb, n2) * pow(n, 3.4) * 1.5;
         float2 p = flat - float2(0.34, 0.40);
         float r = length(p);
         float disc = smoothstep(0.172, 0.168, r);
@@ -364,12 +364,12 @@ fragment float4 shoeFragment(Solid in [[stage_in]], constant Frame &f [[buffer(0
     float weave = part == 1 ? 0.92 + 0.08 * sin(in.local.z * 260) * sin(in.local.y * 260 + in.local.x * 260) : 1.0;
     float3 l = normalize(float3(-0.35, 0.9, 0.45));
     float wrap = clamp(dot(n, l) * 0.6 + 0.4, 0.0, 1.0);
-    float3 c = base * weave * (0.28 + 0.85 * wrap);
-    c += base * f.middle.rgb * 0.3;
-    c += pow(max(0.0, dot(n, normalize(l + e))), part == 0 ? 22.0 : 44.0) * 0.35;
-    c += (f.accent.rgb * 0.5 + 0.35) * pow(1 - max(0.0, dot(n, e)), 3.0) * 0.8;
+    float3 c = base * weave * (0.10 + 0.72 * wrap * wrap);
+    c += base * (f.middle.rgb * 0.3 + (n.x < 0 ? f.left.rgb : f.right.rgb) * 0.22 * abs(n.x));
+    c += pow(max(0.0, dot(n, normalize(l + e))), part == 0 ? 22.0 : 44.0) * 0.28;
+    c += (f.accent.rgb * 0.6 + 0.15) * pow(1 - max(0.0, dot(n, e)), 3.5) * 0.7;
     c += base * skin.w * (0.8 + 0.8 * f.sound.z);
-    c += base * in.color.w * 0.5;
+    c += base * in.color.w * 0.25;
     return float4(c * f.look.w, 1);
 }
 
@@ -399,9 +399,9 @@ fragment float4 roadFragment(Road in [[stage_in]], constant Frame &f [[buffer(0)
     float glow = x < 0 ? f.pads.x : f.pads.y;
     float3 c = dark + mirror * fresnel * 0.55;
     // The color of each side grows towards the player.
-    float near = exp(z * 0.10);
+    float near = exp(min(z, 0.0) * 0.10) * smoothstep(7.0, 0.5, z);
     c += lane * 0.055 * (0.4 + near) * (0.7 + f.sound.x);
-    c += lane * glow * near * 0.5 * smoothstep(1.2, 0.0, abs(a - 1.1));
+    c += lane * glow * near * 0.22 * smoothstep(1.2, 0.0, abs(a - 1.1));
     // Lines.
     float line = 0.018 + 0.0016 * -min(z, 0.0);
     float soft = line * 1.6;
@@ -525,7 +525,7 @@ fragment float4 brightFragment(Screen in [[stage_in]], texture2d<float> image [[
     }
     c *= 0.25;
     float top = max(c.r, max(c.g, c.b));
-    return float4(c * smoothstep(0.75, 1.5, top), 1);
+    return float4(c * smoothstep(0.9, 2.4, top), 1);
 }
 fragment float4 downFragment(Screen in [[stage_in]], texture2d<float> image [[texture(0)]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
@@ -558,10 +558,11 @@ fragment float4 finalFragment(Screen in [[stage_in]], texture2d<float> image [[t
         for (int i = 1; i <= 5; i++) { rush += image.sample(s, uv - out * 0.018 * float(i) * fever).rgb; }
         c = mix(c, rush / 5, 0.55 * smoothstep(0.15, 0.6, length(out)) * fever);
     }
-    c += bloom.sample(s, uv).rgb * (0.85 + 0.35 * fever);
+    c += bloom.sample(s, uv).rgb * (0.50 + 0.30 * fever);
     c *= 1 - 0.55 * smoothstep(0.35, 0.95, length(out * float2(0.9, 1)));
     c += f.accent.rgb * hit * 0.05;
-    c = film(c * 1.05);
+    c = film(c * 0.66);
+    c = max(float3(0.0), mix(float3(dot(c, float3(0.21, 0.72, 0.07))), c, 1.16));
     c = pow(c, float3(1 / 2.2));
     c += (hash(uv * 800 + fract(f.eye.w)) - 0.5) * 0.018;
     return float4(c, 1);

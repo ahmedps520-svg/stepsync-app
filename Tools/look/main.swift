@@ -46,7 +46,7 @@ func run(_ name: String, _ world: World, _ shot: Show.Shot, skin: Skin = Skins.a
     let began = Date()
     while time < end + 0.05 {
         round.update(time)
-        if !pressed, time >= end, zones.isEmpty {
+        if !pressed, shot == .play, time >= end, zones.isEmpty {
             pressed = true
             round.press(.left, at: end + 0.02)
         }

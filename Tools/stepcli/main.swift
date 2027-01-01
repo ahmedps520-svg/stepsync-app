@@ -20,6 +20,25 @@ case "beats":
             print(String(data: try JSONSerialization.data(withJSONObject: out), encoding: .utf8)!)
         } catch { print("{\"file\":\"\(path)\",\"error\":\"\(error)\"}") }
     }
+case "prepare":
+    // Saves what the game hears in a song beside it: `song.f32` becomes `song.beats`.
+    for path in arguments[2...] {
+        do {
+            let a = try Analysis(samples: floats(path)), e = PropertyListEncoder()
+            e.outputFormat = .binary
+            try e.encode(a).write(to: URL(fileURLWithPath: path).deletingPathExtension().appendingPathExtension("beats"))
+            let peak = a.parts.first { $0.mood == .peak }.map { a.beats[min(a.beats.count - 1, max(0, a.first + 4 * $0.bar))] }
+            let steps = Level.allCases.map { level -> [String: Any] in
+                let c = Choreographer.chart(for: a, level: level, seed: URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent)
+                return ["rate": Double(c.notes.count) / a.duration, "holds": c.notes.filter(\.isHold).count, "pairs": c.notes.filter(\.pair).count / 2, "zones": c.zones.count]
+            }
+            // How evenly the beats follow each other tells how sure they are.
+            let gaps = zip(a.beats, a.beats.dropFirst()).map { $1 - $0 }, mean = gaps.reduce(0, +) / Double(max(1, gaps.count))
+            let uneven = (gaps.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(max(1, gaps.count))).squareRoot() / mean
+            let out: [String: Any] = ["file": URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent, "bpm": a.bpm, "duration": a.duration, "hook": peak ?? a.duration * 0.3, "uneven": uneven, "steps": steps, "parts": a.parts.map(\.mood.rawValue)]
+            print(String(data: try JSONSerialization.data(withJSONObject: out, options: .sortedKeys), encoding: .utf8)!)
+        } catch { print("{\"file\":\"\(path)\",\"error\":\"\(error)\"}") }
+    }
 case "chart":
     for path in arguments[2...] {
         guard let a = try? Analysis(samples: floats(path)) else { continue }
@@ -50,5 +69,5 @@ case "motion":
         }
         print("frames", frames, "ms", Date().timeIntervalSince(start) * 1000 / Double(max(1, frames)))
     }
-default: print("usage: stepcli beats|chart|motion files")
+default: print("usage: stepcli beats|prepare|chart|motion files")
 }

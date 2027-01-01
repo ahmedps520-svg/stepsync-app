@@ -1,0 +1,44 @@
+# Tests the game's core, builds the app, and plays it in an iPhone simulator.
+name: Step Sync iPhone app
+on:
+  push:
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  core:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test -c release -Xswiftc -enable-testing 2>&1 | tail -40
+        shell: bash -eo pipefail {0}
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot a simulator in the background
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].startswith('iPhone')]
+          print(phones[-1]['udid'])")
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -version | head -1
+          xcodebuild -project StepSync.xcodeproj -scheme StepSync \
+            -configuration Debug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build 2>&1 \
+            | tee build.log | grep -E "error:|warning: |BUILD" | sort -u | head -80 || { tail -60 build.log; exit 1; }
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Play in the simulator
+        run: bash Tools/simulator.sh "$device" build/Build/Products/Debug-iphonesimulator/StepSync.app

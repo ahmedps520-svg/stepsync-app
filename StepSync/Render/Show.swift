@@ -32,6 +32,8 @@ final class Show {
     var skin: Skin
     var shot: Shot
     var reduceMotion = false
+    /// Moves the picture up, to make room for the camera below it.
+    var rise: Float = 0
 
     // What to draw.
     private(set) var frame = FrameData()
@@ -79,6 +81,7 @@ final class Show {
     private var target = Color3(0, 0, -6)
     private var fov: Float = 1
     private var placed = false
+    private var risen: Float = 0
     private var lastTime = 0.0
     private var dice = Dice("sparks")
 
@@ -106,8 +109,8 @@ final class Show {
         shake = max(shake, 0.25 * good * (pair ? 1.6 : 1))
         if judgement == .perfect { flash = max(flash, 0.5) }
         particles.append(Particle(kind: .ring, at: at + [0, 0.05, 0], speed: .zero, size: 0.9, color: c * 2.2 + 0.3, life: 0.45, age: 0, pull: 0, grows: 2.6 + good))
-        particles.append(Particle(kind: .glow, at: at + [0, 0.04, 0], speed: .zero, size: 2.6, color: c * (1 + 1.4 * good), life: 0.35, age: 0, pull: 0))
-        particles.append(Particle(kind: .beam, at: at + [0, 2.2, 0], speed: .zero, size: 0.5, color: c * (0.5 + 0.8 * good), life: 0.30, age: 0, pull: 0, stretch: 5))
+        particles.append(Particle(kind: .glow, at: at + [0, 0.04, 0], speed: .zero, size: 1.9, color: c * (0.25 + 0.45 * good), life: 0.32, age: 0, pull: 0))
+        particles.append(Particle(kind: .beam, at: at + [0, 2.2, 0], speed: .zero, size: 0.42, color: c * (0.15 + 0.35 * good), life: 0.28, age: 0, pull: 0, stretch: 5))
         particles.append(Particle(kind: .print, at: at + [0, 0.02, -0.05], speed: .zero, size: 0.95, color: c * 1.6 + 0.25, life: 1.6, age: 0, pull: 0, rides: true, side: foot == .left ? -1 : 1))
         for _ in 0..<Int(8 + 18 * good) {
             let a = random(0, 2 * .pi), v = random(1.5, 5.5)
@@ -201,8 +204,8 @@ final class Show {
             wantTarget = [0.12 * sway, 0.3, -7.2]
         case .home:
             wantFov = 0.98
-            wantEye = [1.0 * sin(t * 0.21), 1.25 + 0.2 * sin(t * 0.3), 4.6]
-            wantTarget = [0, 1.30, -2]
+            wantEye = [0.9 * sin(t * 0.21), 0.95 + 0.12 * sin(t * 0.3), 5.3]
+            wantTarget = [0, 0.25, -2]
         case .locker:
             wantFov = 0.72
             wantEye = [0, 1.55, 4.9]
@@ -226,7 +229,9 @@ final class Show {
         let from = eye + Color3(sin(t * 61) * jolt, sin(t * 73 + 1) * jolt + (shot == .play ? 0.07 * pulse * (0.4 + now.bass) : 0), 0)
         let roll = (shot == .play ? -bend.x * 22 : 0) + sin(t * 47) * jolt * 0.06
         view = lookAt(from, target, roll: roll)
-        let projection = perspective(fov, aspect, 0.1, 420)
+        risen = ease(risen, rise, 4)
+        var projection = perspective(fov * (1 + 0.35 * risen), aspect, 0.1, 420)
+        projection.columns.2.y = -risen
 
         frame.viewProjection = projection * view
         frame.inverse = frame.viewProjection.inverse
@@ -284,13 +289,13 @@ final class Show {
     /// Where to land.
     private func pads(_ now: Now, _ pulse: Float) {
         for foot in Foot.allCases {
-            let c = color(foot), p = pad(foot), glow = 0.55 + 0.5 * pulse + 1.4 * pads[foot.rawValue]
+            let c = color(foot), p = pad(foot), glow = 0.6 + 0.5 * pulse + 1.0 * pads[foot.rawValue]
             let w: Float = 0.98, h: Float = 0.80, line: Float = 0.035
             for s in [Float(-1), 1] {
                 boxes.append(Instance(p + [s * w, 0.02, 0], [line, 0.03, h + line], c, glow: glow, corner: 0.03, material: .light))
                 boxes.append(Instance(p + [0, 0.02, s * h], [w + line, 0.03, line], c, glow: glow, corner: 0.03, material: .light))
             }
-            sparks.append(Spark(.glow, p + [0, 0.02, 0], size: 1.9, c * (0.10 + 0.55 * pads[foot.rawValue] + 0.10 * pulse)))
+            sparks.append(Spark(.glow, p + [0, 0.02, 0], size: 1.9, c * (0.06 + 0.20 * pads[foot.rawValue] + 0.06 * pulse)))
         }
     }
 
@@ -334,9 +339,9 @@ final class Show {
             let half = deep + length / 2
             boxes.append(Instance([pad(foot).x, y + (1 - arrive) * 1.2, head - length / 2], [width, height, half], c, glow: glow, corner: 0.1, material: .tile, seed: seed))
             if !tile.done {
-                sparks.append(Spark(.glow, [pad(foot).x, 0.03, head], size: 1.55, c * 0.35 * arrive))
+                sparks.append(Spark(.glow, [pad(foot).x, 0.03, head], size: 1.5, c * 0.2 * arrive))
                 if length > 0.5 {  // the far end of a hold
-                    sparks.append(Spark(.glow, [pad(foot).x, 0.03, head - length], size: 1.3, c * 0.3 * arrive))
+                    sparks.append(Spark(.glow, [pad(foot).x, 0.03, head - length], size: 1.3, c * 0.18 * arrive))
                 }
             }
             if n.pair && foot == .left && !tile.done && !tile.active {  // both at once
@@ -383,7 +388,7 @@ final class Show {
                 height = 0
                 pitch = feet[i].pitch
                 turn = -side * 0.10
-                glow = feet[i].glow + 0.6 * pads[i]
+                glow = feet[i].glow + 0.3 * pads[i]
             case .home:
                 // A little dance: every beat one foot, with a jump now and then.
                 let beat = Int(now.beat.rounded(.down)), bar = (beat / 4) % 4
@@ -413,11 +418,11 @@ final class Show {
             place.y += height
             shoes.append(ShoePlace(place: SIMD4(place, turn), pose: SIMD4(side, pitch, scale, glow)))
             // Light under the shoe, its shadow in this world.
-            sparks.append(Spark(.glow, [place.x, 0.04, place.z], size: 0.95 + 0.4 * height, color(foot) * 0.30))
+            sparks.append(Spark(.glow, [place.x, 0.04, place.z], size: 0.95 + 0.4 * height, color(foot) * 0.16))
         }
         if shot == .locker {
             sparks.append(Spark(.ring, [0, 0.03, 0], size: 1.75, world.look.accent * 1.2, progress: 0.9))
-            sparks.append(Spark(.glow, [0, 0.02, 0], size: 2.6, world.look.accent * 0.5))
+            sparks.append(Spark(.glow, [0, 0.02, 0], size: 2.6, world.look.accent * 0.25))
         }
     }
 
