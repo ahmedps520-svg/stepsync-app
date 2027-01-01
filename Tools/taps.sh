@@ -14,7 +14,7 @@ xcodebuild -project StepSync.xcodeproj -scheme StepSync -configuration Debug -de
   -derivedDataPath build -resultBundlePath taps.xcresult test > taps.log 2>&1
 result=$?
 grep -E "error:|Test Case .*(passed|failed)|\*\* TEST" taps.log | sort -u | cut -c1-400
-[ $result = 0 ] || grep -B2 -A60 "Application, pid" taps.log | cut -c1-200 | head -150
+[ $result = 0 ] || grep -A60 "^ *.*Application, 0x" taps.log | cut -c1-200 | head -260
 xcrun xcresulttool export attachments --path taps.xcresult --output-path taps > /dev/null
 python3 - <<'P'
 import base64, json, pathlib, re, subprocess

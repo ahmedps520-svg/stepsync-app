@@ -24,7 +24,7 @@ Quiet paper, two inks, dots like in a newspaper. The left foot is always the war
 
 - `Render/Worlds.swift` has the eight floors with their colors, `Render/Shoes.swift` the 13 pairs. Their pictures are in `Prints/`: a sole is a stencil, a shoe holds darkness in red and color in green.
 - `Render/Show.swift` decides what is drawn, in points and without Metal. `Shaders.metal` prints it. Inks multiply, so they darken each other where they overlap. Shoes are first cut out with blank paper.
-- The camera picture is turned into dots by comparing each spot with its surroundings (`Engine/Gray.swift`), so a shadow across the floor stays paper. The side that moves turns into its own color.
+- The camera picture is turned into dots by comparing each spot with its surroundings (`Core/Gray.swift`), so a shadow across the floor stays paper. The side that moves turns into its own color.
 
 ## How a step becomes a hit
 
@@ -39,7 +39,7 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 
 | Where                     | What                                                                                                                                                                          |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Any computer              | 19 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work |
+| Any computer              | 21 tests of the core. Two play whole songs with drawn feet through the real detector and the score, one of them with slow and uneven feet. At most two steps may be missed, and every Freeze and Shuffle has to work. Still feet may not count as a step |
 | Simulator, by itself      | Two whole songs at 60 pictures a second, one with the camera and drawn feet                                                                                                   |
 | Simulator, tapped through | The first start, double tap and pinch, the tour, pause, the camera check, a song from Files, a video from Photos, search, shoes, settings, and the next stage after a whole song |
 
