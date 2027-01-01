@@ -78,8 +78,8 @@ final class FeetCamera: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, 
                     t.schedule(deadline: .now(), repeating: 1.0 / 30, leeway: .milliseconds(1))
                     t.setEventHandler { [weak self] in
                         guard let self else { return }
-                        let now = Player.now(), lift = lock.withLock { dance.lift(at: now) }
-                        if let image = feet.picture(lift, at: now) { look(at: image, now) }
+                        let now = Player.now(), lift = self.lock.withLock { self.dance.lift(at: now) }
+                        if let image = self.feet.picture(lift, at: now) { self.look(at: image, now) }
                     }
                     t.resume()
                     timer = t

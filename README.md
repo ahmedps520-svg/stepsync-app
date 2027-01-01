@@ -1,0 +1,34 @@
+# Step Sync for iPhone
+
+A rhythm game for your feet. Hold the iPhone above them, step to real music, and the camera turns every lift, stomp and slide into a hit. Written in Swift, without any packages from others. Needs iOS 17.
+
+**Start with [handoff.md](handoff.md)**: what the user decided, how things work, and what has and has not been tested. [APP_STORE.md](APP_STORE.md) leads to the App Store.
+
+## In the game
+
+- **Tour:** eight floors with six stages each. Later stages run faster or want exact timing, and each floor ends with a finale where misses cost energy.
+- **Songs:** 48 by real musicians, all on the phone, so nothing has to load.
+- **My music:** any audio file, or the sound of a video from Photos. The phone finds the beat and makes the steps.
+- **Tiles:** steps, long holds while the other foot goes on, two with the same foot, both feet at once, and stretches where you freeze or shuffle.
+- **Feet or fingers:** the camera picture fills the screen as a one-ink print, or you tap the two halves of the screen.
+- **Around it:** levels, daily missions, a daily song, a streak and 13 pairs of shoes.
+
+## Where things are
+
+| Folder             | What                                                                                           |
+| ------------------ | ---------------------------------------------------------------------------------------------- |
+| `StepSync/Core`    | Finding the beat, making the tiles, scoring, noticing steps. Runs on Linux too                 |
+| `StepSync/Engine`  | Music and sounds, camera, vibration                                                            |
+| `StepSync/Render`  | The printed scene: `Show` says what to draw, `Printer` and `Shaders.metal` draw it              |
+| `StepSync/App`     | `Director` runs the app, `Game` one round, `Profile` what is remembered, `Store` the purchases |
+| `StepSync/Screens` | Everything with words, in SwiftUI                                                              |
+| `StepSync/Music`   | The songs, their beats and `songs.json` with credits and licences                              |
+| `Tools`            | Checks and the scripts behind the songs                                                        |
+
+## Build and test
+
+Open `StepSync.xcodeproj` in Xcode and run it. The simulator has no camera, so the app shows itself drawn feet there.
+
+Without a Mac, the core can be tested with `swift test`, and every push builds the app on GitHub and plays two songs in a simulator. The log of **Play in the simulator** holds pictures as lines `PICTURE name data END`.
+
+`swift run stepcli` prints beats, tiles or noticed steps for raw files, see the top of `Tools/stepcli/main.swift`.
