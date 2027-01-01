@@ -61,6 +61,12 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 - The five seconds stand still while Apple asks for the payment. A paid continue is written down before the transaction is finished, and kept for the next lost song if something comes in between.
 - While Pro is not for sale, everyone has one free continue a day.
 
+## TestFlight
+
+Version 2.0, build 4, was uploaded on January 1, 2027 from `36bd30f` on `claude/native-rebuild`. It is the first one with energy, Failed and the continue. The button for $2.99 appears once `site.mamar.stepsync.continue` exists in App Store Connect. `main` still holds the old website in a wrapper, so choose `claude/native-rebuild` under **Run workflow**. From April 2027 on, Apple only takes apps built with the iOS 27 SDK.
+
+The game rules are checked on Linux. The other three checks need a Mac, and GitHub cancels them when none is free within 15 minutes. Repeat them in that case, it is not an error in the app.
+
 ## Tested
 
 | Where                     | What                                                                                                                                                                          |

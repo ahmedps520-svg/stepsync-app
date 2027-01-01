@@ -11,8 +11,10 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Plain Swift without Apple's frameworks, so it does not need one of the Macs,
+  # which are often all busy.
   core:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
