@@ -31,7 +31,7 @@ Prices, texts and legal pages here are proposals. **Have a lawyer read the [term
 
 ## Every version
 
-In `stepsync-app` on GitHub → [Actions](https://github.com/ahmedps520-svg/stepsync-app/actions) → **Step Sync to TestFlight** → Run workflow → branch `claude/native-rebuild`. It appears in TestFlight a few minutes after the run is done.
+In `stepsync-app` on GitHub → [Actions](https://github.com/ahmedps520-svg/stepsync-app/actions) → **Step Sync to TestFlight** → Run workflow. It appears in TestFlight a few minutes after the run is done.
 
 With a Mac you can also archive it in Xcode. `Config/StepSync.storekit` lets you test purchases in the simulator without paying.
 
