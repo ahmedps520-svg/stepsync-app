@@ -4,6 +4,8 @@ on:
   push:
     paths-ignore:
       - "**.md"
+      - "Tools/store.sh"
+      - ".github/workflows/store.yml"
   workflow_dispatch:
 permissions:
   contents: read

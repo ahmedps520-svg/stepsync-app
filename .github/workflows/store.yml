@@ -1,0 +1,37 @@
+# Takes the screenshots for the App Store on the largest iPhone.
+name: Screenshots for the App Store
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Tools/store.sh"
+      - ".github/workflows/store.yml"
+permissions:
+  contents: read
+concurrency:
+  group: store-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  store:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot the largest iPhone
+        run: |
+          device=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          phones = [d for v in json.load(sys.stdin)['devices'].values() for d in v if d['name'].endswith('Pro Max')]
+          print(phones[-1]['udid'])")
+          echo "device=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project StepSync.xcodeproj -scheme StepSync \
+            -configuration Debug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build > build.log 2>&1 || { tail -60 build.log; exit 1; }
+      - name: Take the pictures
+        env:
+          SONGS: drive-fast rock-thing night-owl can-t-stop-my-feet
+        run: bash Tools/store.sh "$device" build/Build/Products/Debug-iphonesimulator/StepSync.app

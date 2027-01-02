@@ -86,8 +86,10 @@ Test on a real iPhone through TestFlight before you send it to review: camera, a
 
 - **Category:** Games → Music, second: Casual
 - **Privacy policy URL:** https://projects.mamar.site/stepsync/privacy.html
+- **Support URL:** https://projects.mamar.site/stepsync/support.html
+- **Copyright:** 2027 Mamar
 - **Age rating:** answer every content question with None. Do not choose "Made for Kids": that category has extra rules, such as a parental gate before purchases, which the app does not have.
-- **Screenshots:** take them on your iPhone: the home screen, a song with the camera, a song with fingers, the tour and the results. The camera is what makes the game special, so show it first.
+- **Screenshots:** the workflow **Screenshots for the App Store** takes them in full size. Only the one with the camera has to come from your iPhone. It is what makes the game special, so show it first.
 - **Music rights:** if Apple asks, every song, its licence and its source are in `StepSync/Music/songs.json` and under Settings → Music credits.
 
 ## App Privacy answers
