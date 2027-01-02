@@ -64,7 +64,7 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 
 ## TestFlight
 
-Version 2.0, build 4, was uploaded on January 1, 2027 from `36bd30f` on `claude/native-rebuild`. It is the first one with energy, Failed and the continue. The continue and the three Pro purchases were created in App Store Connect on January 2, 2027. Once the app gets their prices, the free limits apply. `main` holds the native app since January 2, 2027. The old website in a wrapper ends with `157c4f7` in its history. From April 2027 on, Apple only takes apps built with the iOS 27 SDK.
+Version 2.0, build 5, was uploaded on January 2, 2027 from `2d78920` on `claude/native-rebuild`. It is the one for the App Store. Build 4 is the first with energy, Failed and the continue, but its offer could get stuck when Apple does not answer. The continue and the three Pro purchases were created in App Store Connect on January 2, 2027. Once the app gets their prices, the free limits apply. `main` holds the native app since January 2, 2027. The old website in a wrapper ends with `157c4f7` in its history. From April 2027 on, Apple only takes apps built with the iOS 27 SDK.
 
 The game rules are checked on Linux. The other three checks need a Mac, and GitHub cancels them when none is free within 15 minutes. Repeat them in that case, it is not an error in the app.
 
