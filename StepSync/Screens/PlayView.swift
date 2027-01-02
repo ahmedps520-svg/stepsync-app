@@ -279,6 +279,7 @@ struct LostView: View {
     }
     private var note: String {
         if let notice = game.notice { return notice }
+        if game.slow { return "The App Store takes long. You can leave now. If the payment still arrives, you get the continue for the next song you lose." }
         let pro = Store.shared.pro
         return switch game.offer {
         case .paid: pro ? "Today’s free continue is used." : "With Step Sync Pro, one continue a day is free."
@@ -293,10 +294,9 @@ struct LostView: View {
             Text("\(game.left)").font(.big(72)).foregroundStyle(Color.gold).shadow(color: Color(hex: 0xb85a10), radius: 0, y: 6).contentTransition(.identity).padding(.vertical, 18).opacity(game.buying ? 0.35 : 1).accessibilityLabel("\(game.left) seconds left")
             Text("You made it through \(Int((game.progress * 100).rounded()))% of \(game.plan.song.title). Go on right where you stopped, with full energy.").font(.text(22)).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.8).padding(.bottom, 24)
             VStack(spacing: 18) {
-                MainButton(title, size: 17) { game.goOn() }
-                MainButton("Not now", .violet, size: 17) { game.decline() }
+                MainButton(title, size: 17) { game.goOn() }.disabled(game.buying)
+                MainButton("Not now", .violet, size: 17) { game.decline() }.disabled(game.buying && !game.slow)
             }
-            .disabled(game.buying)
             Text(note).font(.text(18)).foregroundStyle(Color.soft).multilineTextAlignment(.center).lineLimit(3).frame(minHeight: 46, alignment: .top).padding(.top, 14)
         }
         .padding(.horizontal, 28).padding(.bottom, 8)

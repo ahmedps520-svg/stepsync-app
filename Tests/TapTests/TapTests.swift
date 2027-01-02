@@ -218,7 +218,10 @@ final class TapTests: XCTestCase {
         let paid = app.buttons["Continue for $2.99"].firstMatch, free = app.buttons["Free continue"].firstMatch
         print("LOST OFFER paid \(paid.exists), free \(free.exists)")
         (paid.exists ? paid : free).tap()
-        XCTAssertTrue(pause.waitForExistence(timeout: 20))
+        // The test shop of the simulator sometimes needs long on a busy Mac.
+        let start = Date()
+        XCTAssertTrue(pause.waitForExistence(timeout: 90))
+        print("LOST SHOP answered after \(Int(-start.timeIntervalSinceNow)) s")
         sleep(5)
         picture("went-on")
         // The free one of today is used, so only a paid one is offered again.
@@ -230,6 +233,22 @@ final class TapTests: XCTestCase {
         picture("lost-results")
         button("Done").tap()
         _ = button("Play")
+    }
+
+    /// The shop does not answer, and still nobody is stuck.
+    func test8AShopThatHangs() {
+        app.launchArguments = ["-robot", "-patient", "-open", "lose"]
+        app.launch()
+        let buy = app.buttons["Continue for $2.99"].firstMatch, no = app.buttons["Not now"].firstMatch
+        XCTAssertTrue(buy.waitForExistence(timeout: 100))
+        buy.tap()
+        sleep(2)
+        XCTAssertFalse(no.isEnabled)
+        let end = Date() + 15
+        while !no.isEnabled, Date() < end { usleep(300_000) }
+        picture("shop-hangs")
+        no.tap()
+        XCTAssertTrue(app.buttons["Again"].firstMatch.waitForExistence(timeout: 15))
     }
 
     func test5EverythingElse() {

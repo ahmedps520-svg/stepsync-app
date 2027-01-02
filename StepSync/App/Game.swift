@@ -88,6 +88,8 @@ final class Game {
     private(set) var offer: Store.Offer?
     private(set) var left = 0
     private(set) var buying = false
+    /// Apple takes long to answer. Nobody should be stuck here because of that.
+    private(set) var slow = false
     private(set) var notice: String?
     /// Which feet showed a step in the check before the song.
     private(set) var checked = [false, false]
@@ -463,7 +465,7 @@ final class Game {
         }
     }
     func decline() {
-        guard phase == .lost, !buying else { return }
+        guard phase == .lost, !buying || slow else { return }
         phase = .over
         close(passed: false)
     }
@@ -477,9 +479,14 @@ final class Game {
         case .kept: if Store.shared.useContinue() { revive() }
         case .paid:
             buying = true
+            let wait = Task {
+                try await Task.sleep(for: .seconds(8))
+                slow = true
+            }
             Task {
                 let paid = await Store.shared.buyContinue()
-                buying = false
+                wait.cancel()
+                (buying, slow) = (false, false)
                 // Without this song it stays for the next one.
                 if paid, phase == .lost, Store.shared.useContinue() {
                     revive()

@@ -33,5 +33,5 @@ jobs:
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build > build.log 2>&1 || { tail -60 build.log; exit 1; }
       - name: Take the pictures
         env:
-          SONGS: drive-fast rock-thing night-owl can-t-stop-my-feet
+          SONGS: drive-fast rock-thing horizon-ending
         run: bash Tools/store.sh "$device" build/Build/Products/Debug-iphonesimulator/StepSync.app

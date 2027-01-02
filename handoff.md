@@ -58,6 +58,7 @@ Tiles come from `Core/Analysis.swift`, which finds beats, bars and the parts of 
 - A finale costs 25 % more, the very first song half. Letting go of a hold counts as a miss with fingers and as half of one with the camera. Extra taps cost a third, moving in a Freeze a whole one, a failed Shuffle half.
 - Below half, `Show` turns the street red from the edges inward and brings the giant closer. Near 40 % it switches to the third row of its pictures, with red fire. Below 30 % there is a heartbeat on every beat.
 - At zero `Game` slows the song down, the picture closes around the face, and `Store.offer()` decides what comes next: a continue that is already paid for, the free one of the day with Pro, or a new one for the price Apple reports. Without any of them the results come right away.
+- If Apple does not answer for 8 seconds, “Not now” works again, so that nobody is stuck. A payment that arrives later is kept as a continue.
 - The five seconds stand still while Apple asks for the payment. A paid continue is written down before the transaction is finished, and kept for the next lost song if something comes in between.
 - While Pro is not for sale, everyone has one free continue a day.
 

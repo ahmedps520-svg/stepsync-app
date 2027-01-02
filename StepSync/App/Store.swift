@@ -93,6 +93,11 @@ final class Store {
     }
     /// Returns whether there is a continue to use now.
     func buyContinue() async -> Bool {
+        if pretended != nil {
+            // A shop that does not answer for a while.
+            try? await Task.sleep(for: .seconds(30))
+            return false
+        }
         guard let again else { return false }
         problem = nil
         do {
